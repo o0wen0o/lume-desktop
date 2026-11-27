@@ -110,7 +110,7 @@ int main(int argc,char** argv){
     Apartment apartment;
     if(firstFrame){WNDCLASSW wc{};wc.hInstance=GetModuleHandleW(nullptr);wc.lpfnWndProc=BackdropProc;wc.lpszClassName=L"LumeControlCenterFirstFrameBackdrop";RegisterClassW(&wc);}
     const auto owner=CreateWindowExW(firstFrame?WS_EX_TOPMOST|WS_EX_TOOLWINDOW:0,firstFrame?L"LumeControlCenterFirstFrameBackdrop":L"STATIC",L"Control center test owner",WS_POPUP|WS_VISIBLE,20,20,firstFrame?800:400,firstFrame?1040:100,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);Check(owner!=nullptr,"owner window");
-    std::atomic<int> refreshes{0},wifiChanges{0},volume{-1},connections{0},outputs{0},trayCalls{0},pairings{0};std::atomic<bool> wifiOn{true},muted{false},slow{false};
+    std::atomic<int> refreshes{0},wifiChanges{0},volume{-1},connections{0},outputs{0},trayCalls{0},pairings{0},nightChanges{0},projections{0};std::atomic<bool> wifiOn{true},muted{false},slow{false},nightOn{false};
     auto queue=std::make_shared<cc::PanelWorker>([&](auto,const cc::PanelWorker::Job& job){
         if(job.key=="refresh"){++refreshes;if(slow)std::this_thread::sleep_for(std::chrono::milliseconds(700));}
         else if(job.key=="wifi"){wifiOn=job.value.get<bool>();++wifiChanges;}
@@ -119,12 +119,17 @@ int main(int argc,char** argv){
         else if(job.key=="output"){Check(job.value=="speaker-2","selected endpoint id passed to worker");++outputs;}
         else if(job.key=="tray"){++trayCalls;}
         else if(job.key=="pair"){Check(job.value=="test-device-id","Bluetooth pairs the selected device");++pairings;}
+        else if(job.key=="nightLight"){nightOn=job.value.get<bool>();++nightChanges;}
+        else if(job.key=="projection"){Check(job.value=="clone","Project passes the chosen topology");++projections;}
         Json state={{"wifi",{{"available",true},{"on",wifiOn.load()},{"ssid","Native test network"},{"signal",80}}},
             {"bluetooth",{{"available",true},{"on",true}}},{"hotspot",{{"available",false},{"on",false}}},
             {"airplane",{{"available",true},{"on",false}}},{"audio",{{"available",true},{"volume",volume.load()<0?35:volume.load()},{"muted",muted.load()},{"output",outputs.load()?"speaker-2":"speaker-1"},
                 {"outputs",Json::array({{{"id","speaker-1"},{"name","Speakers"}},{{"id","speaker-2"},{"name","Headphones"}}})}}},
             {"brightness",{{"available",true},{"level",65},{"display","display-1"},{"displays",Json::array({{{"id","display-1"},{"name","Display 1"}}})}}},
             {"battery",{{"available",false}}},{"tray",true},
+            {"projection",{{"available",true},{"mode",projections.load()?"clone":"extend"}}},
+            {"energySaver",{{"available",true},{"on",false},{"active",false},{"held",false},{"toggle",false}}},
+            {"nightLight",{{"available",true},{"on",nightOn.load()}}},
             {"networks",Json::array({{{"ssid","Native test network"},{"signal",80},{"secured",true},{"known",false},{"connected",false}}})}};
         if(job.key=="tray"){state["trayResult"]=trayCalls.load()>=2;state["trayRequest"]=job.value.value("request",0u);}
         state["devices"]=Json::array({{{"id","test-device-id"},{"name","Test headset"},{"canPair",pairings.load()==0},{"paired",pairings.load()>0}}});
@@ -201,7 +206,31 @@ int main(int argc,char** argv){
         Click(window,160,395);Wait([&]{return trayCalls.load()==1;},"tray uses the bound worker");Pump(60);
         Check(center.IsOpen(),"failed tray open retains a visible retry action");
         Click(window,160,395);Wait([&]{return trayCalls.load()==2&&!center.IsOpen();},"verified tray open dismisses the center");
-        Check(center.Toggle(GetModuleHandleW(nullptr),owner,RECT{500,800,540,840},look),"reopen after tray action");
+        Check(center.Toggle(GetModuleHandleW(nullptr),owner,RECT{500,800,540,840},look),"reopen after tray action");Pump();
+        {
+            // Edit mode: remove, add and drag tiles; the layout is reported once, when editing ends.
+            std::vector<std::vector<std::string>> saved;center.OnTilesChanged([&](const std::vector<std::string>& tiles){saved.push_back(tiles);});
+            const auto drag=[&](int fromX,int fromY,int toX,int toY){SendMessageW(window,WM_LBUTTONDOWN,MK_LBUTTON,Point(window,fromX,fromY));
+                SendMessageW(window,WM_MOUSEMOVE,MK_LBUTTON,Point(window,toX,toY));SendMessageW(window,WM_LBUTTONUP,0,Point(window,toX,toY));Pump();};
+            Click(window,304,32);Click(window,60,95);Pump(60);Check(wifiChanges.load()==2,"edit mode turns tile clicks into drag handles");
+            Click(window,165,156);                 // remove badge on the hotspot tile
+            Click(window,90,244);Click(window,100,395);  // add menu: hotspot, projection, energy saver, night light
+            drag(260,180,60,95);                   // night light to the first slot
+            Check(saved.empty(),"edits are not saved before editing ends");
+            Click(window,270,244);
+            Check(saved==std::vector<std::vector<std::string>>{{"nightLight","wifi","bluetooth","airplane"}},"Done reports the removed, added and moved tiles once");
+            Click(window,60,95);Wait([&]{return nightChanges.load()==1&&nightOn.load();},"the night light tile switches through the worker");
+            Click(window,304,32);Click(window,165,74);SendMessageW(window,WM_KEYDOWN,VK_ESCAPE,0);Pump();  // remove the first tile
+            Check(saved.size()==2&&saved.back()==std::vector<std::string>{"wifi","bluetooth","airplane"}&&center.IsOpen(),"Escape ends editing, keeps the panel and saves the layout");
+            center.SetTiles({"projection","wifi","nightLight","bluetooth","hotspot"});Pump();
+            RECT client{};GetClientRect(window,&client);Check(MulDiv(client.bottom,96,GetDpiForWindow(window))==514,"a third tile row grows the panel by one row");
+            Click(window,60,95);Click(window,100,124);Wait([&]{return projections.load()==1;},"Project opens its page and applies the chosen mode");
+            SendMessageW(window,WM_KEYDOWN,VK_ESCAPE,0);Pump();
+            center.SetTiles({"wifi","wifi"});center.SetTiles(lume::dock::DefaultControlCenterTiles());Pump();
+            Click(window,60,95);Wait([&]{return wifiChanges.load()==3;},"an invalid layout is ignored and the default layout is restored");
+            Click(window,60,95);Wait([&]{return wifiChanges.load()==4&&wifiOn.load();},"Wi-Fi is back on for the rest of the run");
+            center.OnTilesChanged({});
+        }
         center.Close();Check(!center.IsOpen()&&!IsWindowVisible(window),"close hides the native host");Wait([&]{return !queue->Running();},"close unbinds and releases the worker thread");
         const auto idle=refreshes.load();Pump(80);Check(refreshes.load()==idle&&queue->Queued()==0,"closed panel stops all system polling");
         slow=true;Check(center.Toggle(GetModuleHandleW(nullptr),owner,RECT{500,800,540,840},ControlCenterWindow::Material::None),"reopen starts a new worker generation");

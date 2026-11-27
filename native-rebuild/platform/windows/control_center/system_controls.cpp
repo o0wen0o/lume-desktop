@@ -2,6 +2,7 @@
 #include <ws2ipdef.h>
 #include <iptypes.h>
 #include "platform/windows/control_center/system_controls.h"
+#include "core/control_center/night_light_state.h"
 #include "platform/windows/silent_privacy.h"
 #include "platform/windows/diagnostics/runtime_log.h"
 #include <dwmapi.h>
@@ -14,6 +15,7 @@
 #include <uiautomation.h>
 #include <wbemidl.h>
 #include <iphlpapi.h>
+#include <powrprof.h>
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -21,7 +23,9 @@
 #include <winrt/Windows.Networking.Connectivity.h>
 #include <winrt/Windows.Networking.NetworkOperators.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <map>
 #include <mutex>
 #include <set>
@@ -409,6 +413,107 @@ HWND VisibleOverflow() {
     }
     return nullptr;
 }
+
+// --- Project (Win+P) ------------------------------------------------------
+struct Topology { const wchar_t* name; DISPLAYCONFIG_TOPOLOGY_ID id; UINT32 flag; };
+constexpr Topology kTopologies[] = {
+    {L"internal", DISPLAYCONFIG_TOPOLOGY_INTERNAL, SDC_TOPOLOGY_INTERNAL},
+    {L"clone", DISPLAYCONFIG_TOPOLOGY_CLONE, SDC_TOPOLOGY_CLONE},
+    {L"extend", DISPLAYCONFIG_TOPOLOGY_EXTEND, SDC_TOPOLOGY_EXTEND},
+    {L"external", DISPLAYCONFIG_TOPOLOGY_EXTERNAL, SDC_TOPOLOGY_EXTERNAL}};
+// Connected displays, active or not: Project needs a second one to choose from.
+std::size_t ConnectedTargets() {
+    UINT32 paths = 0, modes = 0;
+    if (GetDisplayConfigBufferSizes(QDC_ALL_PATHS, &paths, &modes) != ERROR_SUCCESS) return 0;
+    std::vector<DISPLAYCONFIG_PATH_INFO> pathInfo(paths);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modeInfo(modes);
+    if (QueryDisplayConfig(QDC_ALL_PATHS, &paths, pathInfo.data(), &modes, modeInfo.data(), nullptr) != ERROR_SUCCESS) return 0;
+    std::set<std::pair<std::uint64_t, UINT32>> targets;
+    for (UINT32 i = 0; i < paths; ++i) {
+        const auto& target = pathInfo[i].targetInfo;
+        if (!target.targetAvailable) continue;
+        const auto adapter = (static_cast<std::uint64_t>(static_cast<std::uint32_t>(target.adapterId.HighPart)) << 32) | target.adapterId.LowPart;
+        targets.insert({adapter, target.id});
+    }
+    return targets.size();
+}
+void ReadProjection(State& state) {
+    UINT32 paths = 0, modes = 0;
+    if (GetDisplayConfigBufferSizes(QDC_DATABASE_CURRENT, &paths, &modes) != ERROR_SUCCESS) return;
+    std::vector<DISPLAYCONFIG_PATH_INFO> pathInfo(paths);
+    std::vector<DISPLAYCONFIG_MODE_INFO> modeInfo(modes);
+    DISPLAYCONFIG_TOPOLOGY_ID current{};
+    if (QueryDisplayConfig(QDC_DATABASE_CURRENT, &paths, pathInfo.data(), &modes, modeInfo.data(), &current) != ERROR_SUCCESS) return;
+    for (const auto& topology : kTopologies)
+        if (topology.id == current) state.projection = topology.name;
+    state.projectionAvailable = ConnectedTargets() >= 2;
+}
+
+// --- Energy saver ----------------------------------------------------------
+// GUID_ENERGY_SAVER_SUBGROUP and GUID_ENERGY_SAVER_BATTERY_THRESHOLD (winnt.h),
+// spelled out so no initguid translation unit is needed.
+constexpr GUID kEnergySaverGroup{0xDE830923, 0xA562, 0x41AF, {0xA0, 0x86, 0xE3, 0xA2, 0xC6, 0xBA, 0xD2, 0xDA}};
+constexpr GUID kEnergySaverThreshold{0xE69653CA, 0xCF7F, 0x4F05, {0xAA, 0x73, 0xCB, 0x83, 0x3F, 0xA9, 0x0A, 0xD4}};
+// The user's own threshold while Lume holds it at 100%, so it survives a restart.
+constexpr wchar_t kLumeKey[] = L"Software\\Lume\\ControlCenter", kSavedThreshold[] = L"EnergySaverThreshold";
+std::optional<DWORD> SavedThreshold() {
+    DWORD value = 0, size = sizeof(value);
+    if (RegGetValueW(HKEY_CURRENT_USER, kLumeKey, kSavedThreshold, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS) return std::nullopt;
+    return value <= 100 ? std::optional<DWORD>(value) : std::nullopt;
+}
+bool WriteThreshold(DWORD percent) {
+    GUID* scheme = nullptr;
+    if (PowerGetActiveScheme(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return false;
+    const bool ok = PowerWriteDCValueIndex(nullptr, scheme, &kEnergySaverGroup, &kEnergySaverThreshold, percent) == ERROR_SUCCESS &&
+                    PowerSetActiveScheme(nullptr, scheme) == ERROR_SUCCESS;
+    LocalFree(scheme);
+    return ok;
+}
+std::optional<DWORD> ReadThreshold() {
+    GUID* scheme = nullptr;
+    if (PowerGetActiveScheme(nullptr, &scheme) != ERROR_SUCCESS || !scheme) return std::nullopt;
+    DWORD value = 0;
+    const bool ok = PowerReadDCValueIndex(nullptr, scheme, &kEnergySaverGroup, &kEnergySaverThreshold, &value) == ERROR_SUCCESS;
+    LocalFree(scheme);
+    return ok ? std::optional<DWORD>(value) : std::nullopt;
+}
+DWORD WindowsBuild() {
+    using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+    OSVERSIONINFOW version{sizeof(version)};
+    const auto ntdll = GetModuleHandleW(L"ntdll.dll");
+    const auto get = ntdll ? reinterpret_cast<RtlGetVersionFn>(GetProcAddress(ntdll, "RtlGetVersion")) : nullptr;
+    return get && get(&version) == 0 ? version.dwBuildNumber : 0;
+}
+void ReadEnergySaver(State& state, const SYSTEM_POWER_STATUS& power, bool havePower) {
+    const bool battery = havePower && !(power.BatteryFlag & 128) && power.BatteryFlag != 255;
+    // Battery saver needs a battery; 24H2's energy saver also runs on desktops.
+    state.energySaverAvailable = battery || WindowsBuild() >= 26100;
+    if (!state.energySaverAvailable) return;
+    state.energySaverOn = havePower && (power.SystemStatusFlag & 1);
+    const bool onBattery = battery && power.ACLineStatus == 0;
+    state.energySaverHeld = SavedThreshold().has_value();
+    state.energySaverToggle = state.energySaverHeld || (onBattery && !state.energySaverOn);
+}
+
+// --- Night light -------------------------------------------------------------
+constexpr wchar_t kNightLightKey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\CloudStore\\Store\\DefaultAccount\\Current\\"
+    L"default$windows.data.bluelightreduction.bluelightreductionstate\\windows.data.bluelightreduction.bluelightreductionstate";
+std::optional<lume::control_center::Bytes> NightLightBlob() {
+    DWORD size = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, kNightLightKey, L"Data", RRF_RT_REG_BINARY, nullptr, nullptr, &size) != ERROR_SUCCESS || !size || size > 4096)
+        return std::nullopt;
+    lume::control_center::Bytes blob(size);
+    if (RegGetValueW(HKEY_CURRENT_USER, kNightLightKey, L"Data", RRF_RT_REG_BINARY, nullptr, blob.data(), &size) != ERROR_SUCCESS) return std::nullopt;
+    blob.resize(size);
+    return blob;
+}
+void ReadNightLight(State& state) {
+    const auto blob = NightLightBlob();
+    const auto on = blob ? lume::control_center::NightLightOn(*blob) : std::nullopt;
+    state.nightLightAvailable = on.has_value();
+    state.nightLightOn = on.value_or(false);
+}
 }  // namespace
 
 State Read(const std::wstring& display, bool readBrightness) {
@@ -446,11 +551,15 @@ State Read(const std::wstring& display, bool readBrightness) {
         state.brightness = chosen.level;
     }
     SYSTEM_POWER_STATUS power{};
-    if (GetSystemPowerStatus(&power) && power.BatteryLifePercent != 255 && !(power.BatteryFlag & 128)) {
+    const bool havePower = GetSystemPowerStatus(&power) != FALSE;
+    if (havePower && power.BatteryLifePercent != 255 && !(power.BatteryFlag & 128)) {
         state.batteryAvailable = true;
         state.battery = power.BatteryLifePercent;
         state.charging = (power.BatteryFlag & BATTERY_FLAG_CHARGING) || power.ACLineStatus == 1;
     }
+    ReadEnergySaver(state, power, havePower);
+    ReadProjection(state);
+    ReadNightLight(state);
     // Checked on every read and cheaply: the taskbar exists. Finding the
     // overflow button (UI Automation, slow, and not ready while Explorer
     // starts) waits for the click, so the row never appears late.
@@ -522,6 +631,42 @@ bool SetBrightness(const std::wstring& display, int percent) {
             return ok;
         }
     return false;
+}
+bool SetProjection(const std::wstring& mode) {
+    for (const auto& topology : kTopologies)
+        if (mode == topology.name) return SetDisplayConfig(0, nullptr, 0, nullptr, SDC_APPLY | topology.flag) == ERROR_SUCCESS;
+    return false;
+}
+bool SetEnergySaver(bool on) {
+    const auto saved = SavedThreshold();
+    if (!on) {
+        // Only a threshold Lume raised is put back; anything else is Windows' own state.
+        if (!saved || !WriteThreshold(*saved)) return false;
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, kLumeKey, kSavedThreshold);
+        return true;
+    }
+    SYSTEM_POWER_STATUS power{};
+    if (!GetSystemPowerStatus(&power) || (power.BatteryFlag & 128) || power.BatteryFlag == 255 || power.ACLineStatus != 0) return false;
+    if (!saved) {
+        const auto current = ReadThreshold();
+        if (!current) return false;
+        const DWORD value = *current;
+        if (RegSetKeyValueW(HKEY_CURRENT_USER, kLumeKey, kSavedThreshold, REG_DWORD, &value, sizeof(value)) != ERROR_SUCCESS) return false;
+    }
+    if (WriteThreshold(100)) return true;
+    if (!saved) RegDeleteKeyValueW(HKEY_CURRENT_USER, kLumeKey, kSavedThreshold);
+    return false;
+}
+bool SetNightLight(bool on) {
+    const auto blob = NightLightBlob();
+    if (!blob) return false;
+    const auto now = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
+    const auto next = lume::control_center::WithNightLight(*blob, on, now);
+    if (!next || RegSetKeyValueW(HKEY_CURRENT_USER, kNightLightKey, L"Data", REG_BINARY, next->data(), static_cast<DWORD>(next->size())) != ERROR_SUCCESS)
+        return false;
+    const auto written = NightLightBlob();
+    return written && lume::control_center::NightLightOn(*written) == on;
 }
 bool OpenTrayOverflow(POINT anchor) {
     const auto started=GetTickCount64();

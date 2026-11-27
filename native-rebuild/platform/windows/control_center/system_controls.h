@@ -33,6 +33,17 @@ struct State {
     bool batteryAvailable = false, charging = false;
     int battery = 0;
     bool trayAvailable = false;   // the taskbar notification overflow can be opened
+    // Project (Win+P): available with two or more connected displays.
+    // projection: internal | clone | extend | external, empty when unknown.
+    bool projectionAvailable = false;
+    std::wstring projection;
+    // Energy saver (battery saver before 24H2). Windows has no API to switch it;
+    // Lume can only raise the on-battery threshold to 100% and put it back.
+    // energySaverHeld: Lume raised it (and will restore it on the next click).
+    // energySaverToggle: false when a click must open Settings instead.
+    bool energySaverAvailable = false, energySaverOn = false, energySaverHeld = false, energySaverToggle = false;
+    // Night light, from its undocumented CloudStore state (see night_light_state.h).
+    bool nightLightAvailable = false, nightLightOn = false;
 };
 // display: selected display (empty picks the first adjustable one).
 // readBrightness=false keeps the cached value (DDC/CI reads are slow).
@@ -44,6 +55,12 @@ bool SetVolume(int percent);
 bool SetMute(bool muted);
 bool SetOutput(const std::wstring& id);
 bool SetBrightness(const std::wstring& display, int percent);
+// mode: internal | clone | extend | external.
+bool SetProjection(const std::wstring& mode);
+// On: saves the on-battery threshold and raises it to 100%, only while on
+// battery. Off: restores the saved threshold. False when neither applies.
+bool SetEnergySaver(bool on);
+bool SetNightLight(bool on);
 // Opens the taskbar's notification-icon overflow and moves it so its bottom
 // edge sits at `anchor` (screen point, horizontally centred). Runs on any thread.
 bool OpenTrayOverflow(POINT anchor);

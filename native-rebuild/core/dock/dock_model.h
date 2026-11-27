@@ -1,4 +1,5 @@
 #pragma once
+#include "core/dock/control_center_tiles.h"
 #include "core/organizer/organizer_model.h"
 #include <cstddef>
 #include <cstdint>
@@ -60,6 +61,8 @@ struct Preferences {
     int reflectionTransparency = DefaultReflectionTransparency;
     bool systemTray = false;   // retired status strip; kept only so old files round-trip
     bool controlCenter = true; // Lume control center at the right edge
+    // Control center quick-setting tiles, in display order (ids from ControlCenterTileCatalog).
+    std::vector<std::string> controlCenterTiles = DefaultControlCenterTiles();
     bool showRunning = true;   // separate running-app section; pinned running state is retained
     bool runningPreview = false;
     bool animation = false, animateRestore = true, animateLaunch = true, animateClose = true;

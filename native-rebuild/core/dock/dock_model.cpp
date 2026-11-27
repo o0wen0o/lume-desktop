@@ -168,6 +168,7 @@ bool Valid(const Preferences& value, const TextKey& pathKey) {
     if (value.dockCollections.size() > MaxCollections) return false;
     for (const auto& id : value.dockCollections)
         if (!FindCollection(value, id) || !dockIds.insert(id).second) return false;
+    if (!ValidControlCenterTiles(value.controlCenterTiles)) return false;
     return value.screen >= -1 && value.screen <= 64 && value.iconScale >= MinIconScale && value.iconScale <= MaxIconScale &&
            value.reflectionRatio >= 0 && value.reflectionRatio <= 100 &&
            value.reflectionTransparency >= 0 && value.reflectionTransparency <= 100 &&
@@ -191,7 +192,7 @@ bool Encode(const Preferences& value, std::string& output) {
         auto text = Json{{"version", 1}, {"enabled", value.enabled}, {"frosted", value.frosted},
                          {"transparent", value.transparent}, {"reflection", value.reflection},
                          {"reflectionRatio", value.reflectionRatio}, {"reflectionTransparency", value.reflectionTransparency},
-                         {"systemTray", value.systemTray}, {"controlCenter", value.controlCenter}, {"showRunning", value.showRunning}, {"runningPreview", value.runningPreview},
+                         {"systemTray", value.systemTray}, {"controlCenter", value.controlCenter}, {"controlCenterTiles", value.controlCenterTiles}, {"showRunning", value.showRunning}, {"runningPreview", value.runningPreview},
                          {"animation",value.animation},{"animateRestore",value.animateRestore},{"animateLaunch",value.animateLaunch},
                          {"animateClose",value.animateClose},{"animationDuration",value.animationDuration},
                          {"screen", value.screen}, {"summonEnabled", value.summonShortcutCode != 0}, {"alwaysOnTop", value.alwaysOnTop}, {"summonShortcutCode", value.summonShortcutCode},
@@ -227,6 +228,7 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
         optional += json.contains("showStartMenu") ? 1 : 0;
         optional += json.contains("animationDuration") ? 1 : 0;
         optional += json.contains("edge") ? 1 : 0;
+        optional += json.contains("controlCenterTiles") ? 1 : 0;
         for (const auto* key : {"transparent", "reflection", "systemTray", "controlCenter", "showRunning", "runningPreview", "animation", "animateRestore", "animateLaunch", "animateClose", "launchpadEnabled", "summonEnabled", "alwaysOnTop", "summonShortcutCode", "iconScale", "position", "positionMode", "positionOffset", "bottomOffset", "iconSpacing","launchpadScale","launchpadIconScale",
                                 "screen", "lumeVisible", "lumePosition", "reflectionRatio", "reflectionTransparency"})
             optional += json.contains(key) ? 1 : 0;
@@ -299,6 +301,15 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
             if (!json.at(field.first).is_number_integer()) return false;
             if(json.at(field.first)<0||json.at(field.first)>10000)return false;
             *field.second = json.at(field.first).get<int>();
+        }
+        if (json.contains("controlCenterTiles")) {
+            const auto& tiles = json.at("controlCenterTiles");
+            if (!tiles.is_array()) return false;
+            value.controlCenterTiles.clear();
+            for (const auto& tile : tiles) {
+                if (!tile.is_string()) return false;
+                value.controlCenterTiles.push_back(tile.get<std::string>());
+            }
         }
         if (json.contains("launchpadMaximized")) {
             if (!json.at("launchpadMaximized").is_boolean()) return false;

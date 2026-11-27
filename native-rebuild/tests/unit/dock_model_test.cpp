@@ -510,6 +510,42 @@ int main() {
         Check(!Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"alwaysOnTop":1})", reopened, key),
               "non-boolean alwaysOnTop is rejected");
     }
+    {
+        // Control center tiles: catalog, edit operations and persistence.
+        Preferences tiles;
+        Check(tiles.controlCenterTiles == std::vector<std::string>{"wifi", "bluetooth", "hotspot", "airplane"},
+              "the control center starts with the original four tiles");
+        Check(HiddenControlCenterTiles(tiles.controlCenterTiles) ==
+                  std::vector<std::string>{"projection", "energySaver", "nightLight"},
+              "the add menu offers the remaining tiles in catalog order");
+        auto layout = tiles.controlCenterTiles;
+        Check(AddControlCenterTile(layout, "nightLight") && layout.back() == "nightLight", "a hidden tile is appended");
+        Check(!AddControlCenterTile(layout, "nightLight") && !AddControlCenterTile(layout, "cast") && layout.size() == 5,
+              "duplicate and unknown tiles are refused");
+        Check(MoveControlCenterTile(layout, 4, 0) && layout.front() == "nightLight" && layout[1] == "wifi",
+              "a tile moves to a new slot and the rest shift");
+        Check(!MoveControlCenterTile(layout, 0, 0) && !MoveControlCenterTile(layout, 0, 9) && layout.front() == "nightLight",
+              "no-op and out-of-range moves leave the layout unchanged");
+        Check(RemoveControlCenterTile(layout, "hotspot") && !RemoveControlCenterTile(layout, "hotspot") && layout.size() == 4,
+              "a shown tile is removed once");
+        tiles.controlCenterTiles = layout;
+        std::string encoded;
+        Preferences reopened;
+        Check(Encode(tiles, encoded) && Decode(encoded, reopened, key) && reopened.controlCenterTiles == layout,
+              "tile order survives save and restart");
+        tiles.controlCenterTiles.clear();
+        Check(Encode(tiles, encoded) && Decode(encoded, reopened, key) && reopened.controlCenterTiles.empty(),
+              "an empty tile layout stays empty");
+        Check(Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[]})", reopened, key) &&
+                  reopened.controlCenterTiles == DefaultControlCenterTiles(),
+              "older preferences without tiles show the default four");
+        for (const auto* bad : {R"("wifi")", R"(["wifi","wifi"])", R"(["wifi","cast"])", R"([1])"}) {
+            const auto badText = std::string(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"controlCenterTiles":)") + bad + "}";
+            Check(!Decode(badText, reopened, key), "malformed, duplicate or unknown tiles are rejected");
+        }
+        tiles.controlCenterTiles = {"wifi", "wifi"};
+        Check(!Valid(tiles, key), "a duplicate tile makes the preferences invalid");
+    }
     if (failures) return 1;
     std::cout << "dock model passed\n";
     return 0;

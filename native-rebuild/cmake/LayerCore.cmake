@@ -6,6 +6,8 @@ add_library(lume-core STATIC
   core/diagnostics/diagnostics.cpp
   core/radial/radial_menu.cpp
   core/dock/dock_model.cpp
+  core/dock/control_center_tiles.cpp
+  core/control_center/night_light_state.cpp
   core/desktop_icons/desktop_icons_policy.cpp
   core/desktop_icons/desktop_icons_store.cpp
   core/organizer/organizer_model.cpp

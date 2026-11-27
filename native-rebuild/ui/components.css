@@ -1,7 +1,7 @@
 /* Lume shared controls: the one switch, slider, button, icon button, menu and
    dialog panel every non-music page uses. Load it right after tokens.css,
    before feature stylesheets, so a feature can still adjust a control for its
-   context (card artwork, a muted control-center row) or position a popup.
+   context (card artwork) or position a popup.
 
    State comes only from the element itself: aria-checked on a button, :checked
    on a checkbox. Pages must not add a separate class to show the state. */

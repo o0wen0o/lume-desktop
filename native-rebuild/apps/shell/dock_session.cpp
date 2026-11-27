@@ -275,6 +275,22 @@ struct DockSession::Impl {
         docks.push_back(std::make_unique<DockWindow>(instance, Ports(0)));
         screens = ReadScreens();
         Load();
+        controlCenter.SetTiles(prefs.controlCenterTiles);
+        controlCenter.OnTilesChanged([this](const std::vector<std::string>& tiles) { SaveControlCenterTiles(tiles); });
+    }
+    // Tiles change only the control center panel, so they are saved without rebuilding the Dock.
+    void SaveControlCenterTiles(const std::vector<std::string>& tiles) {
+        if (stopped || prefs.controlCenterTiles == tiles) return;
+        auto next = prefs;
+        next.controlCenterTiles = tiles;
+        if (!dock::Valid(next, pathKey)) return;
+        if (!Save(next)) {
+            controlCenter.SetTiles(prefs.controlCenterTiles);
+            error = "save";
+            Changed(false);
+            return;
+        }
+        prefs = std::move(next);
     }
     LaunchpadPorts PopupPorts() {
         LaunchpadPorts p;
@@ -595,7 +611,10 @@ struct DockSession::Impl {
             if (!docks[slot]->Show(items, look)) { error = "runtime"; return false; }
         }
         // Ready in the background so the first click only shows the panel.
-        if (prefs.controlCenter) controlCenter.Prewarm(instance, ActiveDock().Handle(), ControlCenterLook());
+        if (prefs.controlCenter) {
+            controlCenter.SetTiles(prefs.controlCenterTiles);
+            controlCenter.Prewarm(instance, ActiveDock().Handle(), ControlCenterLook());
+        }
         UpdateIcons();
         if (inventoryChanged && !applying && notify) notify(State(), false);
         return true;
@@ -813,6 +832,9 @@ struct DockSession::Impl {
             launchpad.Hide();
             controlCenter.Close();
         }
+        // Closing the panel may have just saved an edited tile layout that
+        // `next` (built from the earlier preferences) does not carry yet.
+        if (next.controlCenterTiles == previous.controlCenterTiles) next.controlCenterTiles = prefs.controlCenterTiles;
         prefs = next;
         ResolveTargets();
         const bool ok = Runtime(next);
@@ -854,6 +876,7 @@ struct DockSession::Impl {
             const auto bounds = ActiveDock().ScreenBounds();
             if (dock::Vertical(prefs.edge)) { anchor.left = bounds.left; anchor.right = bounds.right; }
             else { anchor.top = bounds.top; anchor.bottom = bounds.bottom; }
+            controlCenter.SetTiles(prefs.controlCenterTiles);
             controlCenter.Toggle(instance, ActiveDock().Handle(), anchor, ControlCenterLook(), prefs.edge);
             return;
         }

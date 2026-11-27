@@ -54,7 +54,11 @@ nlohmann::json Encode(const cc::State& s) {
             {"brightness", {{"available", s.brightnessAvailable}, {"level", s.brightness}, {"display", Utf8(s.display)},
                             {"displays", Choices(s.displays)}}},
             {"battery", {{"available", s.batteryAvailable}, {"percent", s.battery}, {"charging", s.charging}}},
-            {"tray", s.trayAvailable}};
+            {"tray", s.trayAvailable},
+            {"projection", {{"available", s.projectionAvailable}, {"mode", Utf8(s.projection)}}},
+            {"energySaver", {{"available", s.energySaverAvailable}, {"on", s.energySaverOn || s.energySaverHeld},
+                             {"active", s.energySaverOn}, {"held", s.energySaverHeld}, {"toggle", s.energySaverToggle}}},
+            {"nightLight", {{"available", s.nightLightAvailable}, {"on", s.nightLightOn}}}};
 }
 // Windows settings pages the panel may open; anything else is refused.
 bool LaunchSettings(HWND owner,const wchar_t* uri){
@@ -70,6 +74,8 @@ const wchar_t* SettingsUri(const std::string& page) {
     if (page == "display") return L"ms-settings:display";
     if (page == "home") return L"ms-settings:";
     if (page == "wifi-more") return L"ms-settings:network-wifisettings";
+    if (page == "energySaver") return L"ms-settings:batterysaver";
+    if (page == "nightLight") return L"ms-settings:nightlight";
     return nullptr;
 }
 
@@ -102,6 +108,9 @@ struct Worker {
             else if (job.key == "output" && v.is_string()) cc::SetOutput(Wide(v.get<std::string>()));
             else if (job.key == "display" && v.is_string()) display = Wide(v.get<std::string>());
             else if (job.key == "brightness" && v.is_number_integer()) cc::SetBrightness(display, v.get<int>());
+            else if (job.key == "projection" && v.is_string()) cc::SetProjection(Wide(v.get<std::string>()));
+            else if (job.key == "energySaver" && v.is_boolean()) cc::SetEnergySaver(v.get<bool>());
+            else if (job.key == "nightLight" && v.is_boolean()) cc::SetNightLight(v.get<bool>());
             else if (job.key == "view" && v.is_string()) {
                 view = v.get<std::string>();
                 if (view != "wifi" && view != "bluetooth") view.clear();
@@ -186,6 +195,12 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     bool closing=false,shown=false,fresh=false,haveState=false,en=false,solidFallback=false;
     int heightDip=432,pressed=-1,focus=-1,scroll=0,pickerScroll=0;
     std::string page,picker,dragging,passwordSsid;
+    // Tile layout (dock::Preferences::controlCenterTiles). Edit mode changes
+    // `tiles` in place and reports it once, when editing ends.
+    std::vector<std::string> tiles=dock::DefaultControlCenterTiles(),savedTiles=tiles;
+    std::function<void(const std::vector<std::string>&)> tilesChanged;
+    bool editing=false,adding=false;
+    int tileDrag=-1;  // index of the tile being dragged in edit mode
     ULONGLONG lastFullRead=0;
     float opacity=1;
     POINT cursor{};
@@ -267,7 +282,8 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     bool UseGlass()const{return Glass()&&!solidFallback;}
     void Push(std::string key,Json value){
         if(!shown||!workerGeneration)return;
-        if(key=="volume"||key=="brightness"||key=="mute"||key=="wifi"||key=="bluetooth"||key=="hotspot"||key=="airplane")
+        if(key=="volume"||key=="brightness"||key=="mute"||key=="wifi"||key=="bluetooth"||key=="hotspot"||key=="airplane"||
+           key=="projection"||key=="energySaver"||key=="nightLight")
             pending[key]={value,GetTickCount64()+2500};
         worker->Push(workerGeneration,{std::move(key),std::move(value)});
     }
@@ -326,20 +342,100 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         else if(key=="right"){line(7,4,13,10);line(13,10,7,16);}
         else if(key=="settings"){c.AnnularSector(x+10,y+10,6,8,0,360,0xffffff,alpha);c.AnnularSector(x+10,y+10,2,3.5f,0,360,0xffffff,alpha);for(int i=0;i<8;++i){const float a=i*3.14159265f/4;c.Line(x+10+7*std::cos(a),y+10+7*std::sin(a),x+10+10*std::cos(a),y+10+10*std::sin(a),0xffffff,alpha,3);}}
         else if(key=="tray"){c.Rounded({x+1,y+3,18,14},4,0xffffff,alpha*.7f);for(int i=0;i<3;++i)c.Ellipse({x+4+i*5.f,y+10,2,2},0x202024,alpha);}
+        else if(key=="projection"){line(1,3,14,3);line(14,3,14,12);line(14,12,1,12);line(1,12,1,3);line(5,16,10,16);line(7.5f,12,7.5f,16);
+            line(16,7,19,7);line(19,7,19,17);line(19,17,11,17);}
+        else if(key=="energySaver"){c.Polygon({x+3,y+17,x+4,y+9,x+9,y+4,x+18,y+2,x+16,y+11,x+11,y+16},0xffffff,alpha,2);line(3,19,12,9,1.4f);}
+        else if(key=="nightLight")c.AnnularSector(x+10,y+10,4.5f,8.5f,120,250,0xffffff,alpha);
+        else if(key=="edit"){c.Polygon({x+4,y+13,x+13,y+4,x+16,y+7,x+7,y+16,x+3,y+17},0xffffff,alpha,1);line(14,3,17,6,2);}
+        else if(key=="plus"){line(10,4,10,16,1.8f);line(4,10,16,10,1.8f);}
+        else if(key=="check"){line(4,10.5f,8,14.5f,2);line(8,14.5f,16,5.5f,2);}
     }
     void Button(WidgetRect rect,const std::wstring& text,std::string key,Json value={},bool enabled=true){
         Panel(rect,10,enabled?.08f:.03f);Text(text,{rect.x+8,rect.y,rect.width-16,rect.height},12,enabled?1.f:.4f,false,WidgetTextAlign::Center);
         Hit(rect,std::move(key),std::move(value),enabled);
     }
-    void Tile(float x,float y,const std::string& key,const std::wstring& title,const std::wstring& subtitle,bool detail){
-        const bool available=Available(key.c_str()),on=On(key);const float alpha=available?1.f:.45f;
+    // One quick-setting tile. action/value: what a click does. detail: a split
+    // tile whose right part opens the tile's list page. Edit mode draws the
+    // tile only; TileAt adds the remove badge and the drag target.
+    void Tile(float x,float y,const std::string& key,const std::wstring& title,const std::wstring& subtitle,bool detail,bool on,std::string action,Json value){
+        const bool available=Available(key.c_str());const float alpha=available?1.f:.45f;const bool split=detail&&!editing;
         if(on&&available)canvas->Rounded({x,y,165,72},18,kAccent);else Panel({x,y,165,72},18);
         canvas->Ellipse({x+12,y+19,34,34},0xffffff,.10f*alpha);Glyph(key,x+19,y+26,alpha);
-        Text(title,{x+56,y+14,detail?70.f:100.f,24},13.5f,alpha,true);
-        Text(subtitle,{x+56,y+41,detail?70.f:100.f,18},11.5f,alpha*.68f);
-        Hit({x,y,detail?127.f:165.f,72},key,!on,available);
-        if(detail){canvas->Line(x+127,y+1,x+127,y+71,0xffffff,.1f);Glyph("right",x+136,y+26,1.f);
+        Text(title,{x+56,y+14,split?70.f:100.f,24},13.5f,alpha,true);
+        Text(subtitle,{x+56,y+41,split?70.f:100.f,18},11.5f,alpha*.68f);
+        if(editing)return;
+        Hit({x,y,split?127.f:165.f,72},std::move(action),std::move(value),available);
+        if(split){canvas->Line(x+127,y+1,x+127,y+71,0xffffff,.1f);Glyph("right",x+136,y+26,1.f);
             Hit({x+127,y,38,72},"page",key);}
+    }
+    std::wstring TileTitle(const std::string& id)const{
+        return id=="wifi"?L"Wi-Fi":id=="bluetooth"?T(L"蓝牙",L"Bluetooth"):id=="hotspot"?T(L"移动热点",L"Mobile hotspot"):
+            id=="airplane"?T(L"飞行模式",L"Airplane mode"):id=="projection"?T(L"投影",L"Project"):
+            id=="energySaver"?T(L"节能模式",L"Energy saver"):id=="nightLight"?T(L"夜间模式",L"Night light"):Wide(id);
+    }
+    std::wstring ProjectionName(const std::string& mode)const{
+        return mode=="internal"?T(L"仅电脑屏幕",L"PC screen only"):mode=="clone"?T(L"复制",L"Duplicate"):
+            mode=="extend"?T(L"扩展",L"Extend"):mode=="external"?T(L"仅第二屏幕",L"Second screen only"):T(L"选择显示方式",L"Choose a mode");
+    }
+    std::string ProjectionMode(){const auto mode=Value("projection",Group("projection").value("mode",std::string{}));return mode.is_string()?mode.get<std::string>():std::string{};}
+    void TileAt(std::size_t index,const std::string& id){
+        const float x=16+static_cast<float>(index%2)*175,y=60+static_cast<float>(index/2)*82;
+        const auto sub=[&](const char* key){return !Available(key)?T(L"不可用",L"Unavailable"):On(key)?T(L"已开启",L"On"):T(L"已关闭",L"Off");};
+        const auto title=TileTitle(id);
+        if(id=="wifi"){const auto ssid=Group("wifi").value("ssid",std::string{});Tile(x,y,id,title,ssid.empty()?sub("wifi"):Wide(ssid),true,On(id),id,!On(id));}
+        else if(id=="bluetooth")Tile(x,y,id,title,sub("bluetooth"),true,On(id),id,!On(id));
+        else if(id=="hotspot"){
+            const auto reason=Group("hotspot").value("reason",std::string{});
+            const auto subtitle=Available("hotspot")?sub("hotspot"):reason=="no-network"?T(L"未连接网络",L"No network"):
+                reason=="policy"?T(L"已被策略禁用",L"Blocked by policy"):reason=="hardware"?T(L"网卡不支持",L"Unsupported adapter"):sub("hotspot");
+            Tile(x,y,id,title,subtitle,false,On(id),id,!On(id));
+        }
+        else if(id=="airplane")Tile(x,y,id,title,sub("airplane"),false,On(id),id,!On(id));
+        else if(id=="projection")
+            Tile(x,y,id,title,!fresh?T(L"正在读取…",L"Loading…"):Available("projection")?ProjectionName(ProjectionMode()):T(L"只有一台显示器",L"One display only"),false,false,"page","projection");
+        else if(id=="energySaver"){
+            // Lume can switch it only on battery (see SetEnergySaver); otherwise a click opens Settings.
+            const auto& group=Group("energySaver");const bool held=group.value("held",false);
+            const auto subtitle=Available("energySaver")&&held&&!group.value("active",false)?T(L"用电池时开启",L"On when on battery"):sub("energySaver");
+            if(group.value("toggle",false))Tile(x,y,id,title,subtitle,false,On(id),id,!held);
+            else Tile(x,y,id,title,subtitle,false,On(id),"settings","energySaver");
+        }
+        else if(id=="nightLight")Tile(x,y,id,title,sub("nightLight"),false,On(id),id,!On(id));
+        if(!editing)return;
+        if(static_cast<int>(index)==tileDrag)canvas->Rounded({x,y,165,72},18,0xffffff,.16f);
+        Hit({x,y,165,72},"tile",static_cast<int>(index));
+        canvas->Ellipse({x+141,y+6,18,18},0x000000,.5f);canvas->Line(x+145,y+15,x+155,y+15,0xffffff,1,1.8f);
+        Hit({x+137,y+2,26,26},"remove",id);
+    }
+    // Everything under the tile grid moves with its row count; two rows is the original layout.
+    float Below()const{return (static_cast<float>((tiles.size()+1)/2)-2)*82;}
+    int ContentHeight()const{
+        const float main=432+Below();
+        if(!page.empty())return static_cast<int>(std::max(main,432.f));
+        if(!editing||!adding)return static_cast<int>(main);
+        const auto hidden=static_cast<float>(dock::HiddenControlCenterTiles(tiles).size());
+        return static_cast<int>(std::max(main,226+Below()+44+hidden*36+16));
+    }
+    void EditBar(float y){
+        const auto hidden=dock::HiddenControlCenterTiles(tiles);
+        Button({16,y,165,36},T(L"+ 添加",L"+ Add"),"add",{},!hidden.empty());
+        Button({191,y,165,36},T(L"完成",L"Done"),"done");
+        if(!adding||hidden.empty())return;
+        const float top=y+44;canvas->Rounded({16,top-4,340,static_cast<float>(hidden.size())*36+8},14,0x2a2a30);
+        for(std::size_t i=0;i<hidden.size();++i){const float row=top+static_cast<float>(i)*36;
+            Glyph(hidden[i],30,row+7,.9f);Text(TileTitle(hidden[i]),{62,row,280,34},13);Hit({20,row,332,34},"addTile",hidden[i]);}
+    }
+    void FinishEditing(){
+        if(!editing)return;
+        editing=adding=false;tileDrag=-1;
+        if(tiles!=savedTiles){savedTiles=tiles;if(tilesChanged)tilesChanged(tiles);}
+    }
+    void DragTile(float x,float y){
+        if(tileDrag<0||tiles.empty())return;
+        const int rows=static_cast<int>((tiles.size()+1)/2),last=static_cast<int>(tiles.size())-1;
+        const int row=std::clamp(static_cast<int>(std::floor((y-60)/82)),0,rows-1),column=x<186?0:1;
+        const int slot=std::min(row*2+column,last);
+        if(slot!=tileDrag&&dock::MoveControlCenterTile(tiles,static_cast<std::size_t>(tileDrag),static_cast<std::size_t>(slot))){tileDrag=slot;Render();}
     }
     void Slider(float y,const char* key,const char* group,const std::string& glyph){
         const auto& info=Group(group);const bool available=fresh&&info.value("available",false);
@@ -355,29 +451,38 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     }
     void Main(){
         Text(T(L"控制中心",L"Control center"),{16,16,96,32},15,1,true);Glyph("settings",329,22);Hit({322,16,34,32},"settings","home");
-        const auto& wifi=Group("wifi");Panel({115,17,145,30},15,.08f);Text(settingsFailed?T(L"设置未能打开",L"Settings unavailable"):state.value("ethernet",false)?T(L"以太网",L"Ethernet"):Wide(wifi.value("ssid",std::string{})),{124,16,127,32},12,.8f);
-        const auto& battery=Group("battery");if(battery.value("available",false))Text(std::to_wstring(battery.value("percent",0))+L"%",{269,16,50,32},12,.75f);
-        const auto sub=[&](const char* key){return !Available(key)?T(L"不可用",L"Unavailable"):On(key)?T(L"已开启",L"On"):T(L"已关闭",L"Off");};
-        Tile(16,60,"wifi",L"Wi-Fi",wifi.value("ssid",std::string{}).empty()?sub("wifi"):Wide(wifi["ssid"].get<std::string>()),true);
-        Tile(191,60,"bluetooth",T(L"蓝牙",L"Bluetooth"),sub("bluetooth"),true);
-        const auto reason=Group("hotspot").value("reason",std::string{});
-        const auto hotSub=Available("hotspot")?sub("hotspot"):reason=="no-network"?T(L"未连接网络",L"No network"):
-            reason=="policy"?T(L"已被策略禁用",L"Blocked by policy"):reason=="hardware"?T(L"网卡不支持",L"Unsupported adapter"):sub("hotspot");
-        Tile(16,142,"hotspot",T(L"移动热点",L"Mobile hotspot"),hotSub,false);
-        Tile(191,142,"airplane",T(L"飞行模式",L"Airplane mode"),sub("airplane"),false);
-        Slider(226,"volume","audio","volume");Slider(278,"brightness","brightness","sun");
+        if(!editing){Glyph("edit",294,22);Hit({287,16,34,32},"edit");}
+        const auto& wifi=Group("wifi");Panel({115,17,120,30},15,.08f);Text(settingsFailed?T(L"设置未能打开",L"Settings unavailable"):state.value("ethernet",false)?T(L"以太网",L"Ethernet"):Wide(wifi.value("ssid",std::string{})),{124,16,102,32},12,.8f);
+        const auto& battery=Group("battery");if(battery.value("available",false))Text(std::to_wstring(battery.value("percent",0))+L"%",{238,16,46,32},12,.75f,false,WidgetTextAlign::Right);
+        for(std::size_t i=0;i<tiles.size();++i)TileAt(i,tiles[i]);
+        const float below=Below();
+        if(editing){EditBar(226+below);return;}
+        Slider(226+below,"volume","audio","volume");Slider(278+below,"brightness","brightness","sun");
         const auto &audio=Group("audio"),&brightness=Group("brightness");
         for(int i=0;i<2;++i){const auto& group=i?brightness:audio;const char* list=i?"displays":"outputs";const char* key=i?"display":"output";
             const auto choices=group.value(list,Json::array());std::wstring name;
             for(const auto& item:choices)if(item.value("id",std::string{})==group.value(key,std::string{}))name=Wide(item.value("name",std::string{}));
-            Button({16+i*175.f,330,165,34},name.empty()?(i?T(L"显示器",L"Display"):T(L"音频输出",L"Audio output")):name,"picker",key,!choices.empty()&&fresh);}
-        if(state.value("tray",false)){Glyph("tray",30,387);Button({16,376,340,40},trayBusy?T(L"正在打开托盘…",L"Opening notification icons…"):trayFailed?T(L"托盘未能打开，点击重试",L"Could not open icons. Retry"):T(L"系统托盘图标",L"Notification icons"),"tray",{},!trayBusy);}
+            Button({16+i*175.f,330+below,165,34},name.empty()?(i?T(L"显示器",L"Display"):T(L"音频输出",L"Audio output")):name,"picker",key,!choices.empty()&&fresh);}
+        if(state.value("tray",false)){Glyph("tray",30,387+below);Button({16,376+below,340,40},trayBusy?T(L"正在打开托盘…",L"Opening notification icons…"):trayFailed?T(L"托盘未能打开，点击重试",L"Could not open icons. Retry"):T(L"系统托盘图标",L"Notification icons"),"tray",{},!trayBusy);}
         if(!picker.empty()){
             const auto& group=Group(picker=="output"?"audio":"brightness");const auto choices=group.value(picker=="output"?"outputs":"displays",Json::array());
-            const auto count=std::min<std::size_t>(choices.size(),8);pickerScroll=std::clamp(pickerScroll,0,std::max(0,static_cast<int>(choices.size())-8));const float y=326-static_cast<float>(count)*36;
+            const auto count=std::min<std::size_t>(choices.size(),8);pickerScroll=std::clamp(pickerScroll,0,std::max(0,static_cast<int>(choices.size())-8));const float y=326+below-static_cast<float>(count)*36;
             canvas->Rounded({20,y-4,332,static_cast<float>(count)*36+8},14,0x2a2a30);
             for(std::size_t i=0;i<count;++i){const auto& choice=choices[i+static_cast<std::size_t>(pickerScroll)];Button({24,y+i*36.f,324,34},Wide(choice.value("name",std::string{})),picker,choice.value("id",std::string{}));}
         }
+    }
+    void Projection(float height){
+        Glyph("back",20,22);Hit({16,16,32,32},"back");
+        Text(TileTitle("projection"),{60,16,220,32},16,1,true);
+        const auto current=ProjectionMode();const bool available=Available("projection");
+        static constexpr const char* modes[]{"internal","clone","extend","external"};
+        for(int i=0;i<4;++i){const float y=54+i*48.f;const bool chosen=current==modes[i];
+            Panel({16,y,340,44},8,chosen?.14f:.06f);
+            Text(ProjectionName(modes[i]),{28,y,270,44},13,available?1.f:.45f,chosen);
+            if(chosen)Glyph("check",324,y+12,available?1.f:.45f);
+            Hit({16,y,340,44},"projection",modes[i],available&&!chosen);}
+        if(fresh&&!available)Text(T(L"连接第二台显示器后可用",L"Connect a second display to use this"),{16,250,340,24},12,.65f,false,WidgetTextAlign::Center);
+        Button({16,height-44,340,34},settingsFailed?T(L"设置未能打开，重试",L"Couldn't open settings. Retry"):T(L"更多显示设置",L"More display settings"),"settings","display");
     }
     void Details(float height){
         const bool wifi=page=="wifi";Glyph("back",20,22);Hit({16,16,32,32},"back");
@@ -413,10 +518,11 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     }
     bool Render(){
         if(!window||closing||!shown||!canvas)return false;
+        if(const int wanted=ContentHeight();wanted!=heightDip){heightDip=wanted;Place();}
         RECT client{};GetClientRect(window,&client);const float width=client.right*96.f/Dpi(),height=client.bottom*96.f/Dpi();
         if(!canvas->Begin(width,height,Dpi()))return false;
         canvas->Rounded({0,0,width,height},kCornerRadius,UseGlass()?0x000000:0x1e1e22,UseGlass()?.004f:1.f);
-        hits.clear();if(page.empty())Main();else Details(height);
+        hits.clear();if(page.empty())Main();else if(page=="projection")Projection(height);else Details(height);
         if(focus>=0&&static_cast<std::size_t>(focus)<hits.size()){const auto r=hits[static_cast<std::size_t>(focus)].rect;canvas->Line(r.x,r.y+r.height-2,r.x+r.width,r.y+r.height-2,0x8ea5ff,1,2);}
         WidgetBitmap bitmap;if(!canvas->Finish(bitmap))return false;lastFrame=std::move(bitmap);
         if(UseGlass()){
@@ -513,6 +619,12 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
             if(opened){Close();return;}settingsFailed=true;
         }
         else if(key=="tray")OpenTray();
+        else if(key=="edit"){editing=true;adding=false;picker.clear();savedTiles=tiles;focus=-1;}
+        else if(key=="done")FinishEditing();
+        else if(key=="add")adding=!adding;
+        else if(key=="addTile"){dock::AddControlCenterTile(tiles,hit.value.get<std::string>());adding=false;}
+        else if(key=="remove")dock::RemoveControlCenterTile(tiles,hit.value.get<std::string>());
+        else if(key=="tile"){}  // drag handle in edit mode; a plain click does nothing
         else if(key=="network"){
             const auto& row=hit.value;const auto ssid=row.value("ssid",std::string{});
             if(row.value("secured",false)&&!row.value("known",false))Password(ssid);else Push("connect",{{"ssid",ssid}});
@@ -520,7 +632,7 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         Render();
     }
     void Close(){
-        if(!window||closing)return;shown=false;trayBusy=false;StopWatchingOutside();ShowWindow(window,SW_HIDE);
+        if(!window||closing)return;FinishEditing();shown=false;trayBusy=false;StopWatchingOutside();ShowWindow(window,SW_HIDE);
         ClosePassword();page.clear();KillTimer(window,kRefreshTimer);KillTimer(window,kContactTimer);KillTimer(window,kMaterialStartTimer);
         if(workerGeneration)worker->Unbind(std::exchange(workerGeneration,0));
         if(trayGeneration)trayWorker->Unbind(std::exchange(trayGeneration,0));
@@ -552,16 +664,20 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         case WM_ERASEBKGND:return 1;
         case WM_PRINTCLIENT:if(!self->lastFrame.pixels.empty()){const auto& frame=self->lastFrame;BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=static_cast<LONG>(frame.width);info.bmiHeader.biHeight=-static_cast<LONG>(frame.height);info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;SetDIBitsToDevice(reinterpret_cast<HDC>(wp),0,0,frame.width,frame.height,0,0,0,frame.height,frame.pixels.data(),&info,DIB_RGB_COLORS);}return 0;
         case WM_LBUTTONDOWN:{const auto p=point();self->pressed=self->HitAt(static_cast<float>(p.x),static_cast<float>(p.y));self->focus=self->pressed;
-            self->pressedTarget.reset();if(self->pressed>=0){const auto hit=self->hits[static_cast<std::size_t>(self->pressed)];self->pressedTarget=hit;if(hit.enabled&&hit.key.rfind("slider:",0)==0){self->dragging=hit.key.substr(7);SetCapture(hwnd);self->SetSlider(self->dragging,static_cast<float>(p.x));}}return 0;}
-        case WM_MOUSEMOVE:if(!self->dragging.empty()){self->SetSlider(self->dragging,static_cast<float>(point().x));}return 0;
+            self->pressedTarget.reset();if(self->pressed>=0){const auto hit=self->hits[static_cast<std::size_t>(self->pressed)];self->pressedTarget=hit;if(hit.enabled&&hit.key.rfind("slider:",0)==0){self->dragging=hit.key.substr(7);SetCapture(hwnd);self->SetSlider(self->dragging,static_cast<float>(p.x));}
+                else if(hit.key=="tile"&&self->editing){self->tileDrag=hit.value.get<int>();self->adding=false;SetCapture(hwnd);self->Render();}}return 0;}
+        case WM_MOUSEMOVE:if(!self->dragging.empty()){self->SetSlider(self->dragging,static_cast<float>(point().x));}
+            else if(self->tileDrag>=0){const auto p=point();self->DragTile(static_cast<float>(p.x),static_cast<float>(p.y));}return 0;
         case WM_LBUTTONUP:{if(!self->dragging.empty()){self->SetSlider(self->dragging,static_cast<float>(point().x));self->dragging.clear();ReleaseCapture();self->pressed=-1;return 0;}
+            if(self->tileDrag>=0){self->tileDrag=-1;ReleaseCapture();self->pressed=-1;self->pressedTarget.reset();self->Render();return 0;}
             const auto p=point();const auto hit=self->HitAt(static_cast<float>(p.x),static_cast<float>(p.y));const auto previous=std::exchange(self->pressed,-1);
             if(hit>=0&&hit==previous&&self->pressedTarget){const auto action=self->hits[static_cast<std::size_t>(hit)];if(action.key==self->pressedTarget->key&&action.value==self->pressedTarget->value)self->Activate(action);}self->pressedTarget.reset();return 0;}
-        case WM_CAPTURECHANGED:self->dragging.clear();self->pressed=-1;self->pressedTarget.reset();return 0;
+        case WM_CAPTURECHANGED:self->dragging.clear();self->pressed=-1;self->pressedTarget.reset();if(std::exchange(self->tileDrag,-1)>=0&&self->shown)self->Render();return 0;
         case WM_MOUSEWHEEL:if(!self->picker.empty()){self->pickerScroll=std::max(0,self->pickerScroll-GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA);self->Render();}
             else if(!self->page.empty()){self->scroll=std::max(0,self->scroll-GET_WHEEL_DELTA_WPARAM(wp)/WHEEL_DELTA);self->focus=-1;self->Render();}return 0;
         case WM_KEYDOWN:
-            if(wp==VK_ESCAPE){if(!self->picker.empty()){self->picker.clear();self->Render();}else if(!self->page.empty()){self->ChangePage({});self->Render();}else self->Close();}
+            if(wp==VK_ESCAPE){if(!self->picker.empty()){self->picker.clear();self->Render();}else if(!self->page.empty()){self->ChangePage({});self->Render();}
+                else if(self->adding){self->adding=false;self->Render();}else if(self->editing){self->FinishEditing();self->Render();}else self->Close();}
             else if((wp==VK_TAB||(!self->page.empty()&&(wp==VK_UP||wp==VK_DOWN)))&&!self->hits.empty()){
                 const int count=static_cast<int>(self->hits.size());const bool previous=wp==VK_UP||(wp==VK_TAB&&GetKeyState(VK_SHIFT)<0);
                 for(int i=0;i<count;++i){self->focus=self->focus<0?(previous?count-1:0):(self->focus+(previous?count-1:1))%count;
@@ -598,7 +714,16 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
 
 ControlCenterWindow::ControlCenterWindow()=default;
 ControlCenterWindow::ControlCenterWindow(std::shared_ptr<cc::PanelWorker> worker,std::function<bool(HWND,const wchar_t*)> openSettings):worker_(std::move(worker)),openSettings_(std::move(openSettings)){}
-ControlCenterWindow::~ControlCenterWindow(){if(impl_)impl_->Destroy();}
+ControlCenterWindow::~ControlCenterWindow(){if(impl_){impl_->tilesChanged={};impl_->Destroy();}}
+void ControlCenterWindow::SetTiles(std::vector<std::string> tiles){
+    if(!dock::ValidControlCenterTiles(tiles))return;
+    tiles_=std::move(tiles);
+    if(impl_&&!impl_->editing&&impl_->tiles!=tiles_){impl_->tiles=impl_->savedTiles=tiles_;if(impl_->shown)impl_->Render();}
+}
+void ControlCenterWindow::OnTilesChanged(std::function<void(const std::vector<std::string>&)> changed){
+    tilesChanged_=std::move(changed);
+    if(impl_)impl_->tilesChanged=[this](const auto& tiles){tiles_=tiles;if(tilesChanged_)tilesChanged_(tiles);};
+}
 void ControlCenterWindow::SetEnglish(bool value){english=value;}
 bool ControlCenterWindow::Create(HINSTANCE instance,HWND owner,RECT anchor,Material look,bool show,dock::Edge edge){
     if(impl_){impl_->Destroy();impl_.reset();}
@@ -612,6 +737,8 @@ bool ControlCenterWindow::Create(HINSTANCE instance,HWND owner,RECT anchor,Mater
     }
     WNDCLASSEXW wc{sizeof(wc)};wc.hInstance=instance;wc.lpfnWndProc=Impl::Proc;wc.lpszClassName=kClass;wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
     state->openSettings=openSettings_;
+    state->tiles=state->savedTiles=tiles_;
+    state->tilesChanged=[this](const auto& tiles){tiles_=tiles;if(tilesChanged_)tilesChanged_(tiles);};
     if(!RegisterClassExW(&wc)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)return false;
     const auto window=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_LAYERED,kClass,english?L"Lume control center":L"Lume 控制中心",WS_POPUP,0,0,1,1,owner,nullptr,instance,state.get());
     if(!window)return false;impl_=state;window_layer::Register(window,window_layer::Kind::ExplicitTool,owner);
