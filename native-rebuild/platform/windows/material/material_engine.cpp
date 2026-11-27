@@ -485,6 +485,10 @@ bool DrawLens(GlassInstance* glass, ID3D11DeviceContext* context, const OutputCa
     values.motion[3] = state.lightY.value;
   values.readability[0] = glass->readabilityEnabled ? 1.0f : 0.0f;
     values.readability[1] = glass->lightForeground ? 1.0f : 0.0f;
+  } else {
+    // The frosted shader reads only the light-foreground flag: it keeps a
+    // control or panel dark enough for white glyphs over a bright backdrop.
+    values.readability[1] = glass->lightForeground ? 1.0f : 0.0f;
   }
   values.optical[0] = disc ? 0 : glass->innerRadius.load(std::memory_order_relaxed) * dpi;
   const auto requestedProfile=glass->opticalProfile.load(std::memory_order_relaxed);

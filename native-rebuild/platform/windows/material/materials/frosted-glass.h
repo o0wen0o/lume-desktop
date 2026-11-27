@@ -199,6 +199,13 @@ float4 main(float4 position : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET {
   // search field) sit one step lighter than their pane. A small white mix keeps
   // the hue; a flat grey base would desaturate them the same way.
   color = lerp(color, float3(1.0, 1.0, 1.0), 0.08);
+  // Over a bright backdrop (a white document) that lighter step turns the panel
+  // white and its white glyphs vanish. With a light foreground, scale the panel
+  // down to a luminance ceiling: the hue stays, darker backdrops are untouched.
+  [branch] if (readability.y > 0.5) {
+    float panelLight = dot(color, float3(0.299, 0.587, 0.114));
+    color *= min(1.0, 0.66 / max(panelLight, 0.0001));
+  }
   float key = pow(saturate(dot(direction, normalize(float2(-0.55, -0.83)))), 2.0);
   float fill = pow(saturate(dot(direction, normalize(float2(0.65, 0.76)))), 5.0);
   float inset = max(inside, 0.0) / scale;
