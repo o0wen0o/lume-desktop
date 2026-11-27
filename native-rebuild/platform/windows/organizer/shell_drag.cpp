@@ -1,5 +1,6 @@
 #include "platform/windows/organizer/shell_drag.h"
 #include "platform/windows/lume_window_ids.h"
+#include "platform/windows/widget_ui/window_layer_policy.h"
 #include <ole2.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -9,12 +10,7 @@
 namespace lume::platform::windows {
 bool OverDesktop(POINT screen) {
     const HWND root = GetAncestor(WindowFromPoint(screen), GA_ROOT);
-    wchar_t name[32]{};
-    if (!root || !GetClassNameW(root, name, 32) || (wcscmp(name, L"Progman") && wcscmp(name, L"WorkerW"))) return false;
-    DWORD shell = 0, owner = 0;
-    GetWindowThreadProcessId(GetShellWindow(), &shell);
-    GetWindowThreadProcessId(root, &owner);
-    return shell && shell == owner;
+    return root && window_layer::ShellDesktop(root);
 }
 bool OverProgram(POINT screen) {
     const HWND root = GetAncestor(WindowFromPoint(screen), GA_ROOT);

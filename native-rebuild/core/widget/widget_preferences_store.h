@@ -4,6 +4,10 @@
 namespace lume::widget {
 enum class LoadState { Fresh,Loaded,Recovered,Failed };
 struct LoadedPreferences {Preferences value;LoadState state=LoadState::Fresh;};
+inline const char* LoadStatusName(LoadState state) {
+    return state == LoadState::Loaded ? "loaded" : state == LoadState::Recovered ? "recovered" :
+        state == LoadState::Failed ? "failed" : "fresh";
+}
 class PreferencesStore final {
 public:
     PreferencesStore(settings::IFileStore& files,Limits limits):files_(files),limits_(limits){}

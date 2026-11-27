@@ -1,8 +1,7 @@
 import {escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
-const materials=()=>[['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]];
 export const weatherCities=[['auto','自动定位'],['beijing','北京'],['shanghai','上海'],['guangzhou','广州'],
   ['shenzhen','深圳'],['hangzhou','杭州'],['chengdu','成都'],['wuhan','武汉'],['nanjing','南京']];
 export function weatherStatus(state) {

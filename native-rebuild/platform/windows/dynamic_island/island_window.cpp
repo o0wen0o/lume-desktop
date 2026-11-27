@@ -470,16 +470,20 @@ struct IslandWindow::Impl {
     void Settle() {
         if (!hwnd) return;
         Targets();
+        SnapAll();
+        StopClock();
+        if (presence.x <= 0) { Show(false); return; }
+        if (!visible) Show(true);
+        Place();
+    }
+    // Puts every spring at rest on its target (the page fully faded in).
+    void SnapAll() {
         width.Snap(width.target);
         height.Snap(height.target);
         presence.Snap(presence.target);
         tuck.Snap(tuck.target);
         pageFade.Snap(1);
         shape.Snap(shape.target);
-        StopClock();
-        if (presence.x <= 0) { Show(false); return; }
-        if (!visible) Show(true);
-        Place();
     }
     void StopClock() {
         if (animating) { animating = false; clock.Pause(); }
@@ -599,12 +603,7 @@ struct IslandWindow::Impl {
         const bool done = TrajectoryIndex(shownAt) >= static_cast<double>(trajectory.size() - 1);
         if (done) {
             StopClock();
-            pageFade.Snap(1);
-            width.Snap(width.target);
-            height.Snap(height.target);
-            presence.Snap(presence.target);
-            tuck.Snap(tuck.target);
-            shape.Snap(shape.target);
+            SnapAll();
             if (presence.x <= 0) { Show(false); return; }
         }
         Place();

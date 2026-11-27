@@ -36,7 +36,6 @@ const files = [
   'packaging/AcceptanceNotes-seven-features.txt',
   'tests/scripts/package-original-pages.ps1',
   'platform/windows/application_settings/update_transport.cpp',
-  'platform/windows/native_home_window.cpp',
   'platform/windows/wallpaper/download.cpp',
   'platform/windows/weather/weather_http.cpp',
   'core/weather/weather_provider.cpp',

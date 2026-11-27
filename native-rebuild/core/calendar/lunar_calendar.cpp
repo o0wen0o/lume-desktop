@@ -6,11 +6,6 @@ namespace lume::calendar {
 namespace {
 #include "core/calendar/lunar_data.inc"
 
-constexpr int DaysBeforeYear(int year) noexcept {
-    const int previous = year - 1;
-    return 365 * previous + previous / 4 - previous / 100 + previous / 400;
-}
-
 std::string_view String(std::uint16_t index) noexcept {
     return kStringPool + kStringOffsets[index];
 }
@@ -18,7 +13,7 @@ std::string_view String(std::uint16_t index) noexcept {
 
 LunarDetails LookupLunar(Date date) {
     if (date.year < 1900 || date.year > 2100 || !IsValidDate(date)) return {};
-    const int index = DaysBeforeYear(date.year) - DaysBeforeYear(1900) + DayOfYear(date) - 1;
+    const int index = DaysSinceUnixEpoch(date) - DaysSinceUnixEpoch({1900, 1, 1});
     const auto& packed = kDetails[kDays[index]];
     LunarDetails result;
     result.label = String(packed.label);

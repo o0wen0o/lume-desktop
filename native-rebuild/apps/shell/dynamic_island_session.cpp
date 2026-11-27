@@ -552,14 +552,6 @@ struct DynamicIslandSession::Impl {
         if(result.value("saved",false)){SyncNotifications(prefs.enabled,true);SyncWeatherConsumer(prefs.enabled);}
         return NotificationsState(*reply);
     }
-    const char* LoadStatus()const {
-        switch(load) {
-        case widget::LoadState::Loaded:return "loaded";
-        case widget::LoadState::Recovered:return "recovered";
-        case widget::LoadState::Failed:return "failed";
-        default:return "fresh";
-        }
-    }
     std::wstring State(bool applied=false,bool saved=false)const {
         auto ids=nlohmann::json::array();
         for(std::size_t index=0;index<screens.size();++index)ids.push_back(index+1);
@@ -578,7 +570,7 @@ struct DynamicIslandSession::Impl {
             {"hoverDelayMs",display.hoverDelayMs},{"animationSpeed",SpeedName(display.animationSpeed)},{"bounce",BounceName(display.bounce)},
             {"leftWidget",static_cast<int>(display.leftWidget)},{"rightWidget",static_cast<int>(display.rightWidget)},
             {"expandedLayout",dynamic_island::EncodeExpandedLayout(ReleasedDisplay(display).expandedWidgets)},
-            {"loadStatus",LoadStatus()},{"error",error},
+            {"loadStatus",widget::LoadStatusName(load)},{"error",error},
             {"result",applied?"applied":"snapshot"},{"saved",saved}}.dump();
         return lume::text::Wide(json);
     }

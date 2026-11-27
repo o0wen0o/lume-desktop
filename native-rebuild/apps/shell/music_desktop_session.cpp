@@ -51,16 +51,6 @@ struct Applying {
     ~Applying() { flag = false; }
 };
 
-const char* LoadStatus(widget::LoadState state) {
-    switch (state) {
-    case widget::LoadState::Fresh: return "fresh";
-    case widget::LoadState::Loaded: return "loaded";
-    case widget::LoadState::Recovered: return "recovered";
-    case widget::LoadState::Failed: return "failed";
-    }
-    return "failed";
-}
-
 } // namespace
 
 struct MusicDesktopSession::Impl {
@@ -225,7 +215,7 @@ struct MusicDesktopSession::Impl {
             {"enabled", prefs.enabled}, {"running", Running()}, {"stopped", stopped},
             {"locked", prefs.locked}, {"material", prefs.frosted ? "frosted-glass" : "liquid-glass"},
             {"width", prefs.width}, {"height", prefs.height},
-            {"loadStatus", restored ? LoadStatus(load) : "not-restored"},
+            {"loadStatus", restored ? widget::LoadStatusName(load) : "not-restored"},
             {"error", error.empty() && mediaFailed ? "smtc" : error},
             {"smtc", {{"registered", registered}, {"status", mediaStatus}}},
             {"result", applied ? "applied" : "snapshot"}, {"saved", saved}

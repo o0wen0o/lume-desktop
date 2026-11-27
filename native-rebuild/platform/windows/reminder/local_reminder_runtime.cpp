@@ -1,10 +1,10 @@
 #include "platform/windows/reminder/local_reminder_runtime.h"
 #include "core/todo/todo_model.h"
 #include "platform/windows/reminder/reminder_attention.h"
+#include "platform/windows/text_util.h"
 #include <unordered_map>
 #include <algorithm>
 #include <cwchar>
-#include <limits>
 #include <tuple>
 #include <utility>
 
@@ -22,15 +22,6 @@ void CALLBACK AttentionChanged(HWINEVENTHOOK hook, DWORD, HWND, LONG, LONG, DWOR
     if (found != attentionTargets.end()) PostMessageW(found->second, kAttention, 0, 0);
 }
 constexpr UINT kRetryMilliseconds = 30000;
-std::wstring Wide(const std::string& text) {
-    if (text.empty() || text.size() > static_cast<std::size_t>((std::numeric_limits<int>::max)())) return {};
-    const int length = static_cast<int>(text.size());
-    const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, nullptr, 0);
-    if (!count) return {};
-    std::wstring result(static_cast<std::size_t>(count), L'\0');
-    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), length, result.data(), count);
-    return result;
-}
 std::wstring LocalText(const todo::ILocalTimePort& time, todo::Millis at) {
     const auto local = time.ToLocal(at);
     if (!local) return L"时间不可用";
@@ -40,7 +31,7 @@ std::wstring LocalText(const todo::ILocalTimePort& time, todo::Millis at) {
     return value;
 }
 ReminderNotice Notice(const todo::TaskView& task, const todo::ILocalTimePort& time, todo::Millis now) {
-    ReminderNotice result{task.id, *task.reminderAt, Wide(task.title), {}, {}};
+    ReminderNotice result{task.id, *task.reminderAt, lume::text::Wide(task.title), {}, {}};
     if (task.schedule) {
         result.time = LocalText(time, task.schedule->startAt) + L" — " + LocalText(time, task.schedule->endAt);
         result.status = now < task.schedule->startAt ? L"即将开始" : now < task.schedule->endAt ? L"进行中" : L"已结束";

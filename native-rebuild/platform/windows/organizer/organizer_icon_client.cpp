@@ -1,4 +1,5 @@
 #include "platform/windows/organizer/organizer_icon_client.h"
+#include "platform/windows/text_util.h"
 #include "platform/windows/organizer/organizer_icons.h"
 #include "platform/windows/organizer/organizer_icon_protocol.h"
 #include "platform/windows/organizer/shell_open.h"
@@ -72,18 +73,7 @@ bool OpenInProcess(const std::wstring& target,const std::wstring& reason) {
         return true;
     } catch(...) { return false; }
 }
-std::wstring QuoteArgument(std::wstring_view value) {
-    std::wstring result=L"\"";
-    std::size_t slashes=0;
-    for(const auto character:value) {
-        if(character==L'\\') { ++slashes; continue; }
-        if(character==L'"') result.append(slashes*2+1,L'\\');
-        else result.append(slashes,L'\\');
-        result.push_back(character);slashes=0;
-    }
-    result.append(slashes*2,L'\\');result.push_back(L'"');
-    return result;
-}
+using lume::text::QuoteArgument;
 }
 bool OpenOrganizerTarget(const std::wstring& target) {
     if(target.empty()||target.size()>=organizer_icon_ipc::MaxPath)return false;

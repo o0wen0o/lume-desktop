@@ -16,15 +16,6 @@
 
 namespace lume::shell {
 
-std::wstring LyricLineAt(const std::vector<music::LyricLine>& lines, double position) {
-    const music::LyricLine* current = nullptr;
-    for (const auto& line : lines) { if (line.startTime > position + .15) break; current = &line; }
-    if (!current) return {};
-    const auto end = current->endTime > current->startTime ? current->endTime : current->startTime + 8;
-    if (position > end + 3) return {};
-    return text::Wide(current->fullText);
-}
-
 dynamic_island::LyricCues LyricCuesOf(const std::vector<music::LyricLine>& lines) {
     if (lines.empty()) return nullptr;
     auto cues = std::make_shared<std::vector<dynamic_island::LyricCue>>();

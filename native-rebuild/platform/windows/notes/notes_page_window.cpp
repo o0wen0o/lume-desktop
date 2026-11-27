@@ -12,6 +12,7 @@
 #include <WebView2.h>
 #include <dwmapi.h>
 #include <shlobj.h>
+#include <shellscalingapi.h>
 #include <algorithm>
 #include <cstring>
 #include <deque>
@@ -563,15 +564,7 @@ bool NotesPageWindow::Open(HINSTANCE instance, MessageHandler onMessage, std::fu
     GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &monitor);
     const auto area = monitor.rcWork;
     UINT dpiX = 96, dpiY = 96;
-    using MonitorDpi = HRESULT(WINAPI *)(HMONITOR, int, UINT *, UINT *);
-    if (const auto shcore = LoadLibraryExW(L"shcore.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
-        auto address = GetProcAddress(shcore, "GetDpiForMonitor");
-        MonitorDpi query = nullptr;
-        std::memcpy(&query, &address, sizeof(query));
-        if (query)
-            query(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), 0, &dpiX, &dpiY);
-        FreeLibrary(shcore);
-    }
+    GetDpiForMonitor(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), MDT_EFFECTIVE_DPI, &dpiX, &dpiY);
     const auto &preferences = state->options.preferences;
     const int width = std::min(MulDiv(state->Compact() ? preferences.width : 1100, static_cast<int>(dpiX), 96), static_cast<int>(area.right - area.left));
     const int height = std::min(MulDiv(state->Compact() ? preferences.height : 720, static_cast<int>(dpiX), 96), static_cast<int>(area.bottom - area.top));

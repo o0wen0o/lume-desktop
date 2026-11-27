@@ -5,6 +5,7 @@
 #include <psapi.h>
 #include "platform/windows/dock/dock_animation_targets.h"
 #include "platform/windows/minimize_animation/dock_genie_packet.h"
+#include "platform/windows/text_util.h"
 #include <chrono>
 #include <vector>
 #include <algorithm>
@@ -63,16 +64,7 @@ void CloseFixtureJob() {if (fixtureJob) {CloseHandle(fixtureJob);fixtureJob=null
 void Check(bool value,const char* text) {
     if (!value) {std::cerr<<"FAIL: "<<text<<" win32="<<GetLastError()<<'\n';std::exit(1);}
 }
-std::wstring QuoteArgument(const std::wstring& value) {
-    std::wstring result=L"\"";
-    unsigned slashes=0;
-    for (wchar_t character:value) {
-        if (character==L'\\') {++slashes;continue;}
-        result.append(character==L'"' ? slashes*2+1 : slashes,L'\\');
-        result.push_back(character);slashes=0;
-    }
-    result.append(slashes*2,L'\\');result.push_back(L'"');return result;
-}
+using lume::text::QuoteArgument;
 std::wstring PayloadDirectory(int argc,wchar_t** argv,int first) {
     if (argc==first) return {};
     Check(argc==first+2 && std::wstring(argv[first])==L"--payload-directory",

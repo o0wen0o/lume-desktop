@@ -223,10 +223,6 @@ export function canLikeWallpaper(state,item=selectedWallpaper(state)) {
     state.wallpaper.status!=="busy" && !["loading","saving","unavailable"].includes(state.wallpaperStatus));
 }
 
-export function selectedWallpaperDisplay(state) {
-  return state.wallpaper.displays.find(display=>display.id === state.wallpaperDisplay) || null;
-}
-
 export function wallpaperPages(page, total) {
   if (total <= 7) return Array.from({length:total},(_,index)=>index+1);
   const chosen=new Set([1,total,page-1,page,page+1]);

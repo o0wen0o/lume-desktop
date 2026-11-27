@@ -103,6 +103,9 @@ struct MenuState
 	OrganizerMenuOptions organizer;
 	bool childOpen = false;
 	bool parentHoverArmed = false;
+	// Read once when the popup opens; a transient menu does not outlive a
+	// theme switch, and painting no longer hits the registry and DWM.
+	lume::platform::windows::WindowsThemeColors theme = lume::platform::windows::WindowsTheme();
 };
 
 int Scale(const MenuState* state, int value)
@@ -343,7 +346,7 @@ void DrawMenu(MenuState* state, HDC hdc)
 	graphics.ScaleTransform(static_cast<Gdiplus::REAL>(state->scale),
 		static_cast<Gdiplus::REAL>(state->scale));
 
-	const auto theme = lume::platform::windows::WindowsTheme();
+	const auto& theme = state->theme;
 	const auto color = [](std::uint32_t rgb, BYTE alpha = 255) {
 		return Gdiplus::Color(alpha, static_cast<BYTE>((rgb >> 16) & 255),
 			static_cast<BYTE>((rgb >> 8) & 255), static_cast<BYTE>(rgb & 255));
@@ -1049,11 +1052,6 @@ UINT LumeWidgetMenu::ShowLaunchpadAddKind(HWND owner, POINT position)
         { L"文件夹…", 31, MenuKind::Root, MenuIcon::Create }
     };
     return ShowPopup(owner, position, MenuKind::Root, 0, 0, 100, false, &items, false, false);
-}
-
-UINT LumeWidgetMenu::ShowScreenshotPin(HWND owner, POINT position)
-{
-    return ShowItems(owner, position, {{L"复制", 1}, {L"保存", 2}, {L"100% 缩放", 3}, {L"关闭", 4}});
 }
 
 UINT LumeWidgetMenu::ShowTodayTodo(HWND owner,POINT position,bool item,bool writable,bool,bool frosted,bool locked,bool solid){

@@ -47,14 +47,6 @@ enum Command : UINT {
     NewCollectionCommand = 40, RenameCollectionCommand = 40, DeleteCollectionCommand = 41,
     RemoveFromCollectionCommand = 42
 };
-const char* MaterialStatus(WidgetMaterialState state) {
-    switch (state) {
-    case WidgetMaterialState::Ready: return "native-ready";
-    case WidgetMaterialState::Starting: return "native-starting";
-    case WidgetMaterialState::TransparentFallback: return "transparent-fallback";
-    default: return "inactive";
-    }
-}
 // The shared widget menu draws with GDI+; it is started only around a menu.
 template<class Show> UINT Menu(Show show) {
     Gdiplus::GdiplusStartupInput input;
@@ -485,7 +477,7 @@ struct DockSession::Impl {
             {"positionOffset",prefs.positionOffset}, {"bottomOffset", prefs.bottomOffset}, {"iconSpacing", prefs.iconSpacing},
             {"edge", dock::EdgeName(prefs.edge)}, {"showStartMenu", prefs.showStartMenu}, {"launchpadEnabled", prefs.launchpadEnabled},
             {"pinned", prefs.pinned.size()}, {"added", prefs.added.size()},
-            {"materialStatus", MaterialStatus(ActiveDock().MaterialState())}, {"loadStatus", load}, {"error", error},
+            {"materialStatus", platform::windows::MaterialStatusName(ActiveDock().MaterialState())}, {"loadStatus", load}, {"error", error},
             {"result", applied ? "applied" : "snapshot"}, {"saved", saved}}.dump();
         return OrganizerWide(text);
     }

@@ -289,7 +289,7 @@ struct DesktopApplication::State {
         value.todos.find=[this](const std::string& id)->std::optional<platform::windows::IslandTodo>{if(exiting)return std::nullopt;return islandTodos.Find(id);};
         value.todos.hasTodos=[this](calendar::Date day){return !exiting&&islandTodos.HasTodos(day);};
         value.todos.toggle=[this](const platform::windows::IslandTodo& row){if(!exiting)islandTodos.Toggle(row);};
-        value.todos.openCalendar=[this]{if(!exiting)Open(ManagerPage::Calendar);};
+        value.todos.openCalendar=[this]{Open(ManagerPage::Calendar);};
         value.todos.openTask=[this](const std::string& id){if(!exiting&&!calendar.OpenTodo(id))Open(ManagerPage::Calendar);};
         value.todos.writable=[this]{return !exiting&&todos&&todos->Read().writable;};
         value.todos.edit=[this](const std::string& id,calendar::Date day){OpenIslandTodoEditor(id,day);};
@@ -303,8 +303,8 @@ struct DesktopApplication::State {
             const auto& data=*reading.snapshot;const auto observed=std::min(data.updatedAt,data.validAt);
             return observed>0?static_cast<std::uint64_t>(observed):std::uint64_t{0};
         };
-        value.openWeatherSettings=[this]{if(!exiting)Open(ManagerPage::Weather);};
-        value.openPerformanceSettings=[this]{if(!exiting)Open(ManagerPage::Performance);};
+        value.openWeatherSettings=[this]{Open(ManagerPage::Weather);};
+        value.openPerformanceSettings=[this]{Open(ManagerPage::Performance);};
         value.weatherActive=[this](bool active){weather.SetSharedConsumer(active);};
         return value;
     }
@@ -496,10 +496,7 @@ struct DesktopApplication::State {
             } else if(const auto musicCommand=ui::ParseMusicPageJson(message)) {
                 if(musicCommand->action==ui::MusicAction::Close ||
                    (musicCommand->action==ui::MusicAction::Visibility&&!musicCommand->flag)) {
-                    musicAccounts.CancelActive();musicFonts.Cancel();
-                    musicOnline.Cancel();
-                    musicLibrary.SetVisible(false);
-                    musicBackground.CancelActive();musicBackground.SetVisible(false);
+                    CloseMusicSurfaces();
                 } else if(musicCommand->action==ui::MusicAction::Open ||
                           (musicCommand->action==ui::MusicAction::Visibility&&musicCommand->flag)) {
                     musicBackground.SetVisible(true);
@@ -526,7 +523,7 @@ struct DesktopApplication::State {
         window.ConfigureVisibility([this](bool visible){
             if(!visible)materialPermission.Cancel();
             if(!visible)dynamicIsland.ReleasePreview();
-            if(!visible){radial.CancelCapture();musicAccounts.CancelActive();musicOnline.Cancel();musicLibrary.SetVisible(false);musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);}
+            if(!visible){radial.CancelCapture();CloseMusicSurfaces();}
             if(visible && ready && !exiting) {PostCurrentState();updateNotifications.RetryPresentation();}
         });
         ConfigureServiceLifecycle();
@@ -689,6 +686,12 @@ struct DesktopApplication::State {
             :L"{\"version\":1,\"type\":\"reminder-status\",\"available\":false}");
     }
     void Wake(){if(thread)PostThreadMessageW(thread,lume::window_ids::ShellWakeMessage,0,0);}
+    // The music page closed or the manager hid: stop its background work.
+    void CloseMusicSurfaces(){
+        musicAccounts.CancelActive();musicFonts.Cancel();musicOnline.Cancel();
+        musicLibrary.SetVisible(false);
+        musicBackground.CancelActive();musicBackground.SetVisible(false);
+    }
     void RecordDiagnosticMessage(std::string_view bytes) {diagnosticOperations.Record(bytes);}
     void Post(const std::wstring& message){
         TraceState(message);
@@ -1106,10 +1109,7 @@ struct DesktopApplication::State {
                 ui::MusicPageCommand closeMusic;
                 closeMusic.action=ui::MusicAction::Close;
                 music.HandlePage(closeMusic);
-                musicAccounts.CancelActive();
-                musicOnline.Cancel();
-                musicLibrary.SetVisible(false);
-                musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);
+                CloseMusicSurfaces();
                 visible=false;ready=false;dynamicIsland.ReleasePreview();radial.CancelCapture();calendar.CancelEditor();dock.Refresh();
                 ui::WallpaperPageCommand releasePreview;releasePreview.action=ui::WallpaperAction::EndPreview;
                 wallpaper.HandlePage(releasePreview);

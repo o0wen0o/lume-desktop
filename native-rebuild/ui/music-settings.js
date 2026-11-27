@@ -3,9 +3,9 @@ import {MUSIC_ICONS} from './music-icons.js';
 import {MUSIC_VISUALIZERS} from './music-visualizer.js';
 import {MUSIC_BACKGROUND_SOURCE_ICONS} from './music-wallpaper-gallery.js';
 import {isMusicImportedFontFamily,validMusicFontLabel} from './music-font-assets.js';
+import {escapeHTML as escape} from './dom.js';
 export {createMusicFontPicker} from './music-font-picker.js';
 
-const escape=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const FONTS=[['','默认字体'],['Microsoft YaHei','微软雅黑'],['DengXian','等线'],['SimSun','宋体'],['SimHei','黑体'],['KaiTi','楷体'],['Arial','Arial'],['Segoe UI','Segoe UI']];
 const INTENSITY={calm:'平静',normal:'标准',chaotic:'混乱'};
 const EFFECTS=[['none','关闭'],['rain-window','雨窗'],['snow','雪天'],['star-river','星河']];
@@ -89,12 +89,6 @@ export const setMusicBackgroundPickerOpen=(root,open)=>setQuickPickerOpen(root,'
 
 export function closeMusicVisualizerPicker(root) {
   return setMusicVisualizerPickerOpen(root,false);
-}
-
-export function focusMusicVisualizerOption(root,value) {
-  const option=[...root?.querySelectorAll?.('[data-music-visualizer]')||[]]
-    .find(node=>node.dataset.musicVisualizer===value);
-  option?.focus({preventScroll:true});
 }
 
 export function updateMusicBackground(root,background=DEFAULT_MUSIC_BACKGROUND) {

@@ -3,6 +3,11 @@
 
 namespace lume::platform::windows {
 enum class WidgetMaterialState { Detached, Starting, Ready, TransparentFallback };
+// The page's "materialStatus" value for a widget's material state.
+inline const char* MaterialStatusName(WidgetMaterialState state) {
+    return state == WidgetMaterialState::Ready ? "native-ready" : state == WidgetMaterialState::Starting ? "native-starting" :
+        state == WidgetMaterialState::Detached ? "inactive" : "transparent-fallback";
+}
 // Reusable per-window lease; GPU devices and WGC sessions are shared inside the DLL.
 class WidgetMaterialRuntime final {
 public:

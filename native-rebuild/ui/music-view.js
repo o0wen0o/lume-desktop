@@ -93,6 +93,19 @@ function setPlayerMenuOpen(surface, open, kind) {
   }
 }
 
+// Local library snapshots replace the localTracks array on change, so the
+// normalized id-to-artwork map is cached per array.
+const localArtworkCache=new WeakMap();
+function localArtworkMap(tracks) {
+  if(!Array.isArray(tracks))return new Map();
+  let covers=localArtworkCache.get(tracks);
+  if(!covers){
+    covers=new Map(normalizeMusicState({queue:tracks}).queue.map(track=>[track.id,track.artwork]));
+    localArtworkCache.set(tracks,covers);
+  }
+  return covers;
+}
+
 // Owns only the mounted music subtree. The caller retains native lifecycle,
 // import transport and account ownership; renderer functions own markup.
 export function mountMusicView(root, {snapshot = initialMusicState(), viewState, send, onImport, onNotice,
@@ -326,8 +339,7 @@ export function mountMusicView(root, {snapshot = initialMusicState(), viewState,
   function updateLocalArtwork() {
     if(!surface)return;
     // Library artwork leases are revocable; never store them in the native playback snapshot.
-    const covers=new Map(normalizeMusicState({queue:library.localTracks||[]}).queue
-      .map(track=>[track.id,track.artwork]));
+    const covers=localArtworkMap(library.localTracks);
     const update=(cover,id)=>{
       if(!cover || !/^local-\d+$/.test(id||''))return;
       const source=covers.get(id)||'';

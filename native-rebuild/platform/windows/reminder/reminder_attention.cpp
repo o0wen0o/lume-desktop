@@ -1,6 +1,6 @@
 #include "platform/windows/reminder/reminder_attention.h"
+#include "platform/windows/widget_ui/window_layer_policy.h"
 #include <shellapi.h>
-#include <cwchar>
 
 namespace lume::platform::windows {
 ReminderAttention QueryReminderAttention() {
@@ -18,13 +18,7 @@ ReminderAttention QueryReminderAttention() {
     if (!GetWindowRect(foreground, &bounds) ||
         !GetMonitorInfoW(MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST), &monitor)) return result;
     result.foregroundKnown = true;
-    DWORD shellPid = 0;
-    const HWND shell = GetShellWindow();
-    if (shell) GetWindowThreadProcessId(shell, &shellPid);
-    wchar_t name[64]{};
-    GetClassNameW(foreground, name, 64);
-    const bool desktop = shellPid && pid == shellPid &&
-        (std::wcscmp(name, L"Progman") == 0 || std::wcscmp(name, L"WorkerW") == 0);
+    const bool desktop = window_layer::ShellDesktop(foreground);
     result.desktopOrLume = desktop || pid == GetCurrentProcessId();
     // The desktop itself covers a monitor; it is not a fullscreen application.
     result.fullscreen = !desktop && bounds.left <= monitor.rcMonitor.left && bounds.top <= monitor.rcMonitor.top &&

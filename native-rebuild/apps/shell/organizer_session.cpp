@@ -1507,9 +1507,7 @@ struct OrganizerSession::Impl {
         const int width=collapsed?OrganizerCollapsedWidth:std::clamp(host&&host->bounds?host->bounds->width:DefaultWidth,ExpandedMinWidth,ExpandedMaxWidth);
         const int height=collapsed?OrganizerCollapsedHeight:std::clamp(host&&host->bounds?host->bounds->height:DefaultHeight,
             ExpandedMinHeight,ExpandedMaxHeight);
-        const auto material=MaterialState();
-        const char* status=material==WidgetMaterialState::Ready?"native-ready":material==WidgetMaterialState::Starting?"native-starting":
-            material==WidgetMaterialState::Detached?"inactive":"transparent-fallback";
+        const char* status=platform::windows::MaterialStatusName(MaterialState());
         nlohmann::json collections=nlohmann::json::array();
         for(const auto& c:state.collections){
             const auto* owner=organizer::Host(state,c.id);

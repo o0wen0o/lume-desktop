@@ -4,8 +4,9 @@
 
 #include <windows.h>
 
+#include "platform/windows/text_util.h"
+
 #include <algorithm>
-#include <climits>
 #include <cstdint>
 #include <iterator>
 #include <set>
@@ -21,13 +22,8 @@ constexpr std::size_t MaxFamilies = 4096;
 constexpr std::uint64_t MaxSafeInteger = 9007199254740991ULL;
 
 std::optional<std::string> Utf8(std::wstring_view value) {
-    if (value.empty() || value.size() > INT_MAX) return {};
-    const auto length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
-        static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
-    if (!length) return {};
-    std::string result(static_cast<std::size_t>(length), '\0');
-    if (!WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
-        static_cast<int>(value.size()), result.data(), length, nullptr, nullptr)) return {};
+    auto result = lume::text::Utf8(value);
+    if (result.empty()) return std::nullopt;
     return result;
 }
 

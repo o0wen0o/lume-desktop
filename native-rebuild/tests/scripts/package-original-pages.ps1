@@ -235,7 +235,7 @@ $settingsAccountProbes = @(
 )
 $installerProbes = @('lume-installer-shutdown-test')
 $musicProbes = @(
-  'lume-music-model-test', 'lume-music-cache-test', 'lume-music-provider-test',
+  'lume-music-model-test',
   'lume-music-local-files-test', 'lume-music-host-protocol-test', 'lume-music-host-runtime-test',
   'lume-music-audio-engine-test', 'lume-music-http-stream-test', 'lume-music-host-client-test', 'lume-music-host-integration-test',
   'lume-music-session-test', 'lume-music-lyrics-test', 'lume-music-preferences-test',
@@ -257,7 +257,7 @@ $acceptanceProbes = @(
   'lume-reminder-ledger-test', 'lume-local_reminder_runtime-test', 'lume-reminder_presenter-test',
   'lume-todo-session-test', 'lume-desktop-reminder-test', 'lume-native-material-test', 'lume-material-shader-test',
   'lume-material-capture-compatibility-test',
-  'lume-calendar-todo-editor-test', 'lume-calendar-todo-material-test', 'lume-calendar-todo-render-test',
+  'lume-calendar-todo-render-test',
   'lume-native-calendar-window-test', 'lume-native-widget-window-test', 'lume-native-clock-window-test', 'lume-widget-layer-stress-test',
   'lume-weather-session-test', 'lume-weather-view-test', 'lume-almanac-session-test', 'lume-performance-session-test', 'lume-spectrum-session-test',
   'lume-organizer-session-test', 'lume-organizer-icons-test', 'lume-organizer-icon-host-test',
@@ -826,10 +826,6 @@ foreach ($run in $acceptanceRuns) {
     $info.FileName = $acceptanceProbe
     $info.Arguments = if ($name -eq 'lume-native-material-test') {
         '"' + (Join-Path $extractRoot '{app}\LumeGlass.dll') + '"'
-    } elseif ($name -eq 'lume-calendar-todo-material-test') {
-        $materialArtifacts = Join-Path $packageRoot 'todo-material-artifacts'
-        New-Item -ItemType Directory -Force -Path $materialArtifacts | Out-Null
-        '"' + $materialArtifacts + '"'
     } elseif ($name -eq 'lume-taskbar-payload-test') {
         '"' + (Join-Path $extractRoot '{app}\taskbar-runtime') + '"'
     } elseif ($name -eq 'minimize-runtime-test32') {

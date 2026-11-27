@@ -23,6 +23,10 @@ export function settingsFrame({title,description,tab,body,status='',error=false,
   return `<div class="settings settings--sidebar${island?' settings--island':''}" data-settings-scope="${h(scope)}" aria-label="${h(title)}">${navigation}<div class="settings-card"><div class="settings-body" role="region" aria-label="${h(title)}${regionLabel}">${heading}${body}</div><p role="${error?'alert':'status'}" class="status ${error?'error':''}" ${status?'':'hidden'}>${h(status)}</p></div></div>`;
 }
 
+// Material choices of the glass widgets; the solid variant adds a plain look.
+export const glassMaterialOptions=()=>[['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]];
+export const solidMaterialOptions=()=>[['solid',t('普通','Standard')],...glassMaterialOptions()];
+
 export function settingsGroup(body,label='',{collapsible=false}={}) {
   const group=collapsible?'details':'div',head=collapsible?'summary':'div';
   return `<${group} class="settings-group">${label?`<${head} class="settings-group__head"><h2>${h(label)}</h2></${head}>`:''}<div class="settings-group__body">${body}</div></${group}>`;

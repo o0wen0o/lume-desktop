@@ -65,7 +65,7 @@ Ant Design不随程序分发；开关用同尺寸CSS实现，时间样式使用�
 
 音乐页面只提取历史源码中的布局、材质、图标和交互时序，运行时不加载旧版 Electron、Node、React 或在线服务。页面文件为 `music.html`、`music.js`、`music.css` 和 `music-drop.js`；页面通过 `bridge.js` 的音乐动作白名单与原生 Shell 通信。
 
-原生侧按职责拆分为 `MusicModel`、`MusicSession`、`MusicHostRuntime`、`MusicHostClient`、`WindowsAudioEngine`、`MusicLocalFiles` 和 `MusicProviderGateway`。本地导入使用 WebView2 `AdditionalObjects`，不接受页面直接提交的任意路径；缓存使用固定容量 LRU，最多保留 16 项元数据，单张封面不超过 256 KiB，歌词最多 2000 行，单次拖入最多 32 个音频文件。
+原生侧按职责拆分为 `MusicModel`、`MusicSession`、`MusicHostRuntime`、`MusicHostClient`、`WindowsAudioEngine` 和 `MusicLocalFiles`。本地导入使用 WebView2 `AdditionalObjects`，不接受页面直接提交的任意路径；歌词最多 2000 行，单次拖入最多 32 个音频文件。
 
 未登录状态仍显示本地导入和拖放入口；在线推荐、账户同步、真实歌词、频谱和 3D 仍属于后续范围。完整测试和资源测量口径见 `docs/verification/2026-10-01-music-rebuild.md`。
 

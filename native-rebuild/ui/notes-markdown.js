@@ -1,9 +1,8 @@
 // The notes Markdown subset. User HTML is always escaped; links and images are
 // inert. Math uses the pinned local KaTeX runtime, never a network renderer.
 import katex from "./vendor/notes-math/katex.mjs";
+import { escapeHTML as escapeHtml } from "./dom.js";
 
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const MAX_FORMULA_LENGTH = 8192;
 const namedEntities = { amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'" };
 const escapablePunctuation = /^[!"#$%&'()*+,\-.\/:;<=>?@[\\\]^_`{|}~]$/;

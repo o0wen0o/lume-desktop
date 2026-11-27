@@ -931,9 +931,6 @@ void WebViewPageWindow::ConfigureWallpaper(WallpaperHandler handler,std::wstring
 void WebViewPageWindow::ConfigureMusicDrop(MusicDropHandler handler) {
     musicDropHandler_=std::move(handler);
 }
-void WebViewPageWindow::ConfigureMusicBackground(std::wstring mediaDirectory) {
-    musicBackgroundMediaDirectory_=std::move(mediaDirectory);
-}
 void WebViewPageWindow::ConfigureMusicFonts(std::wstring fontDirectory, MusicFontAssetLookup lookup) {
     musicFontDirectory_=std::move(fontDirectory);
     musicFontAssetLookup_=std::move(lookup);

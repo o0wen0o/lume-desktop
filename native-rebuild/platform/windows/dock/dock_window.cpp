@@ -413,7 +413,6 @@ struct DockWindow::Impl {
         barWidth = std::max(Padding * 2, x - Spacing() + Padding);
         Anchor();
     }
-    float Centered() const { return std::max(0.f, (overlayWidth - barWidth) / 2); }
     float RestAnchor() const {
         const float edge = std::max(0.f, overlayWidth - barWidth);
         const float center = edge / 2;

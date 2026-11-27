@@ -83,7 +83,6 @@ public:
     // message. Snapshot() never exposes active operation internals.
     Json Snapshot() const;
     std::string SnapshotText() const;
-    std::string StorageStatus() const;
 
     // Clears persisted and in-memory events/health. Active operations are
     // cancelled because their identifiers must not survive a user clear.

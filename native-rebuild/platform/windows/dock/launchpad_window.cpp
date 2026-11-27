@@ -936,24 +936,7 @@ struct LaunchpadWindow::Impl {
         const auto cell = Cell(layout, index);
         const float base = IconSide(cell);
         const float top = cell.y + (cell.height - base - LabelHeight - 6) / 2;
-        const WidgetRect r{cell.x + 4, top + base + 6, cell.width - 8, LabelHeight};
-        const float scale = static_cast<float>(dpi) / 96;
-        SetWindowPos(search, nullptr, final.left + static_cast<int>(r.x * scale),
-                     final.top + static_cast<int>(r.y * scale),
-                     static_cast<int>(r.width * scale), static_cast<int>(r.height * scale),
-                     SWP_NOACTIVATE | SWP_NOZORDER);
-        if (searchDpi != dpi) {
-            searchDpi = dpi;
-            const auto replacement = CreateFontW(-MulDiv(static_cast<int>(LabelSize), static_cast<int>(dpi), 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-                                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
-                                                 DEFAULT_PITCH, ui_font::Family(L"搜索"));
-            if (replacement) {
-                SendMessageW(search, WM_SETFONT, reinterpret_cast<WPARAM>(replacement), FALSE);
-                if (font) DeleteObject(font);
-                font = replacement;
-            }
-        }
-        if (searchShown) RequestSearchPaint();
+        PlaceSearchEdit({cell.x + 4, top + base + 6, cell.width - 8, LabelHeight}, static_cast<int>(LabelSize));
     }
     void BeginRename(std::string id, std::string title) {
         if (renaming) EndRename(false);
@@ -1996,16 +1979,21 @@ struct LaunchpadWindow::Impl {
     void PositionSearch() {
         if (!search || !window) return;
         const auto layout = CurrentLayout();
-        const float scale = static_cast<float>(dpi) / 96;
         const auto field = renaming && collectionView ? TitleField() : layout.search;
         const WidgetRect r = renaming && collectionView && !compact ? WidgetRect{field.x + 4, field.y, field.width - 8, field.height}
                             : compact ? WidgetRect{layout.search.x, layout.search.y + 2, layout.search.width, layout.search.height - 4}
                                     : WidgetRect{layout.search.x + 40, layout.search.y + 8, layout.search.width - 56, layout.search.height - 16};
+        PlaceSearchEdit(r, compact || (renaming && collectionView) ? 17 : 14);
+    }
+    // Moves the shared search/rename EDIT to r (DIPs in the window) and
+    // recreates its font at pointSize when the DPI changed.
+    void PlaceSearchEdit(const WidgetRect& r, int pointSize) {
+        const float scale = static_cast<float>(dpi) / 96;
         SetWindowPos(search, nullptr, final.left + static_cast<int>(r.x * scale), final.top + static_cast<int>(r.y * scale),
                      static_cast<int>(r.width * scale), static_cast<int>(r.height * scale), SWP_NOACTIVATE | SWP_NOZORDER);
         if (searchDpi != dpi) {
             searchDpi = dpi;
-            const auto replacement = CreateFontW(-MulDiv(compact || (renaming && collectionView) ? 17 : 14, static_cast<int>(dpi), 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            const auto replacement = CreateFontW(-MulDiv(pointSize, static_cast<int>(dpi), 96), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
                                                  DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY,
                                                  DEFAULT_PITCH, ui_font::Family(L"搜索"));
             if (replacement) {

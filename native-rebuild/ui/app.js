@@ -32,6 +32,7 @@ import {mountRadialShortcut} from './radial.js';
 import {mountDockSummonShortcut,syncDockControls} from './dock.js';
 import {islandStatus,syncIslandControls,validIslandHoverDelay,previewIslandHoverDelay} from './dynamic-island.js';
 import {createComponentSettingsController} from './component-settings.js';
+import {statusKey} from './settings-page-controller.js';
 import {createComponentSettingsCommands} from './component-settings-commands.js';
 import {islandStyleWidgets} from './island-styles.js';
 import {mountExpandedWidgetPicker} from './expanded-widgets.js';
@@ -755,7 +756,7 @@ function wallpaperAction(button) {
   else if (["refresh","import","stopAll","cancel"].includes(action)) requestWallpaper(action);
 }
 function request(scope, key, ...values) {
-  if ((scope === 'clock' ? state.status : state[`${scope}Status`]) === 'saving') return;
+  if (state[statusKey(scope)] === 'saving') return;
   if (['taskbar','minimize','radial','dock','dynamicIsland'].includes(scope) && state[`${scope}Status`]==='loading') return;
   if (bridge.send(scope, key, ...values))
     dispatch({ type: "request", scope, key, value:values[0] });

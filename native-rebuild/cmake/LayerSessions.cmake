@@ -84,7 +84,7 @@ target_compile_definitions(lume-weather-session PRIVATE UNICODE _UNICODE WIN32_L
 target_link_libraries(lume-weather-session PUBLIC lume-weather-view lume-weather-runtime lume-widget-window lume-platform-windows PRIVATE comctl32 shell32 advapi32)
 lume_enable_native_warnings(lume-weather-session)
 
-add_library(lume-notes-session STATIC apps/shell/notes_session.cpp platform/windows/notes/notes_widget_view.cpp
+add_library(lume-notes-session STATIC apps/shell/notes_session.cpp
   platform/windows/notes/notes_page_window.cpp)
 target_include_directories(lume-notes-session SYSTEM PRIVATE "${LUME_WEBVIEW2_PACKAGE}/build/native/include")
 target_include_directories(lume-notes-session PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

@@ -18,6 +18,15 @@ namespace {
 // It can be dragged narrower than the other widgets, down to 220 DIP.
 constexpr widget::Limits Limits{320,152,220,152,720,720};
 constexpr UINT_PTR DateTimer=0xA11;
+// Applies a material command to prefs; false for any other command.
+bool ApplyMaterial(ui::PageCommand command,widget::Preferences& prefs){
+    switch(command){
+        case ui::PageCommand::TodayTodoLiquidGlass:prefs.frosted=false;prefs.solid=false;return true;
+        case ui::PageCommand::TodayTodoFrostedGlass:prefs.frosted=true;prefs.solid=false;return true;
+        case ui::PageCommand::TodayTodoSolid:prefs.solid=true;return true;
+        default:return false;
+    }
+}
 
 }
 struct TodayTodoSession::Impl {
@@ -121,11 +130,8 @@ struct TodayTodoSession::Impl {
         switch(command){
             case ui::PageCommand::TodayTodoEnable:next.enabled=true;break;
             case ui::PageCommand::TodayTodoDisable:next.enabled=false;break;
-            case ui::PageCommand::TodayTodoLiquidGlass:next.frosted=false;next.solid=false;break;
-            case ui::PageCommand::TodayTodoFrostedGlass:next.frosted=true;next.solid=false;break;
-            case ui::PageCommand::TodayTodoSolid:next.solid=true;break;
             case ui::PageCommand::TodayTodoReset:next=widget::Defaults(Limits);next.enabled=prefs.enabled;break;
-            default:return {};
+            default:if(!ApplyMaterial(command,next))return {};break;
         }
         bool saved=true;
         std::vector<std::pair<Impl*,widget::Preferences>> changed;
@@ -137,10 +143,7 @@ struct TodayTodoSession::Impl {
         if(root==this)for(auto& child:children)if(child){
             auto value=child->prefs;
             if(command==ui::PageCommand::TodayTodoDisable)value.enabled=false;
-            else if(command==ui::PageCommand::TodayTodoLiquidGlass){value.frosted=false;value.solid=false;}
-            else if(command==ui::PageCommand::TodayTodoFrostedGlass){value.frosted=true;value.solid=false;}
-            else if(command==ui::PageCommand::TodayTodoSolid)value.solid=true;
-            else continue;
+            else if(!ApplyMaterial(command,value))continue;
             if(!apply(*child,value)){saved=false;break;}
         }
         if(saved)saved=apply(*this,next);
@@ -154,12 +157,7 @@ struct TodayTodoSession::Impl {
         if(!target)for(auto& child:children)if(child&&child->window.Handle()==source){target=child.get();break;}
         if(!target||target->stopped||target->applying)return {};
         auto next=target->prefs;
-        switch(command){
-            case ui::PageCommand::TodayTodoLiquidGlass:next.frosted=false;next.solid=false;break;
-            case ui::PageCommand::TodayTodoFrostedGlass:next.frosted=true;next.solid=false;break;
-            case ui::PageCommand::TodayTodoSolid:next.solid=true;break;
-            default:return {};
-        }
+        if(!ApplyMaterial(command,next))return {};
         const bool saved=target->Apply(next);return State(true,saved);
     }
     void Native(WidgetAction action,const widget::Preferences& bounds){

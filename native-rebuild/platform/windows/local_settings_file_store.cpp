@@ -66,6 +66,7 @@ bool LocalSettingsFileStore::Remove(const std::string& path) {
 
 namespace {
 bool Writable(const std::filesystem::path& folder);
+std::string Utf8Path(const std::filesystem::path& path);
 // The user's data lives beside the program by default (<install>\Data). A folder
 // chosen in Settings is kept in HKCU so it survives the move itself; the
 // per-user folder remains the fallback when the install folder is read-only.
@@ -136,14 +137,7 @@ std::string PathUnderLume(const wchar_t* relative, bool createLeaf) {
     std::error_code error;
     std::filesystem::create_directories(createLeaf ? target : target.parent_path(), error);
     if (error) return {};
-    const auto wide = target.wstring();
-    const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, nullptr, 0, nullptr, nullptr);
-    std::string result(static_cast<std::size_t>(bytes > 0 ? bytes : 0), '\0');
-    if (bytes > 0) {
-        WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, result.data(), bytes, nullptr, nullptr);
-        result.resize(static_cast<std::size_t>(bytes - 1));
-    }
-    return result;
+    return Utf8Path(target);
 }
 std::string PreferencesPath(const wchar_t* filename) { return PathUnderLume(filename, false); }
 }
@@ -214,19 +208,17 @@ bool MoveLibrary(const std::filesystem::path& from, const std::filesystem::path&
 // install location) the per-user folder is used instead. A library still in the
 // per-user folder from an earlier version is moved over once.
 std::string GetWallpaperRootPath() {
-    wchar_t module[32768]{};
-    const DWORD length = GetModuleFileNameW(nullptr, module, static_cast<DWORD>(std::size(module)));
-    if (!length || length >= std::size(module)) return PathUnderLume(L"Wallpapers", true);
-    return GetWallpaperRootPathFor(std::filesystem::path(module).parent_path().wstring());
+    const auto folder = ModuleFolder();
+    if (folder.empty()) return PathUnderLume(L"Wallpapers", true);
+    return GetWallpaperRootPathFor(folder);
 }
 std::string GetWallpaperRootPathFor(const std::wstring& programFolder) {
     return GetWallpaperRootPathFor(programFolder, {});
 }
 std::string GetWallpaperRootPath(const std::string& preferred) {
-    wchar_t module[32768]{};
-    const DWORD length = GetModuleFileNameW(nullptr, module, static_cast<DWORD>(std::size(module)));
-    if (!length || length >= std::size(module)) return PathUnderLume(L"Wallpapers", true);
-    return GetWallpaperRootPathFor(std::filesystem::path(module).parent_path().wstring(), preferred);
+    const auto folder = ModuleFolder();
+    if (folder.empty()) return PathUnderLume(L"Wallpapers", true);
+    return GetWallpaperRootPathFor(folder, preferred);
 }
 std::string GetWallpaperRootPathFor(const std::wstring& programFolder, const std::string& preferred) {
     // A directory the user picked in Settings wins, as long as it can be written.

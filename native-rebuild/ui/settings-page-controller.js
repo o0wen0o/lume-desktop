@@ -1,3 +1,7 @@
+// The clock page owns the unprefixed status and error fields.
+export const statusKey=scope=>scope==='clock'?'status':`${scope}Status`;
+export const errorKey=scope=>scope==='clock'?'error':`${scope}Error`;
+
 // A bounded registry for component settings pages. Navigation, preview leases,
 // timers and host protocol validation remain owned by their existing callers.
 export function createSettingsPageController({root,pages,showNotice,afterSync=()=>{}}) {
@@ -13,8 +17,6 @@ export function createSettingsPageController({root,pages,showNotice,afterSync=()
   const syncScopes=(scopes,state)=>{
     for(const scope of scopes)byScope.get(scope)?.sync?.(root,state);
   };
-  const statusKey=scope=>scope==='clock'?'status':`${scope}Status`;
-  const errorKey=scope=>scope==='clock'?'error':`${scope}Error`;
   return {
     render(scope,state,tab) {return byScope.get(scope)?.render?.(state,tab);},
     syncScopes,

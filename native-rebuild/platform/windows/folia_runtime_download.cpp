@@ -25,7 +25,6 @@ using Json = music::auth::Json;
 using Cancelled = music::auth::Cancelled;
 using Clock = std::chrono::steady_clock;
 using Sink = std::function<void(const void*, std::size_t)>;
-using Transport = std::function<void(const Sink&, const Cancelled&)>;
 constexpr std::uint64_t MaxArchive = 1024ULL * 1024 * 1024, MaxUnpacked = 2 * MaxArchive;
 [[noreturn]] void Fail(const char* error) { throw std::runtime_error(error); }
 void Require(bool value, const char* error = "invalid-response") { if (!value) Fail(error); }
@@ -382,7 +381,7 @@ std::string Random() {
     return value;
 }
 fs::path Ensure(const fs::path& executable, const fs::path& accounts, const Cancelled& cancelled,
-                const std::function<void(std::string_view)>& phase, const Transport& transport = {}) {
+                const std::function<void(std::string_view)>& phase) {
     Check(cancelled); Require(!accounts.empty() && accounts.is_absolute(), "storage");
     const auto descriptor = Describe(executable);
     static std::timed_mutex downloads;
@@ -412,7 +411,7 @@ fs::path Ensure(const fs::path& executable, const fs::path& accounts, const Canc
             Require(!size || (WriteFile(file.value, bytes, static_cast<DWORD>(size), &written, nullptr) && written == size), "storage");
             hash.Add(bytes, size); received += size;
         };
-        if (transport) transport(sink, cancelled); else Download(descriptor, sink, cancelled);
+        Download(descriptor, sink, cancelled);
         Check(cancelled); Require(received == descriptor.size && hash.Finish() == descriptor.sha256);
         Require(FlushFileBuffers(file.value) != FALSE, "storage");
     }
@@ -431,11 +430,4 @@ fs::path EnsureFoliaRuntime(const fs::path& executable, const fs::path& accounts
                            const std::function<void(std::string_view)>& phase) {
     return Ensure(executable, accounts, cancelled, phase);
 }
-#ifdef LUME_FOLIA_DOWNLOAD_TESTING
-fs::path EnsureFoliaRuntimeForTests(const fs::path& executable, const fs::path& accounts, const Cancelled& cancelled,
-    const FoliaRuntimeTestTransport& transport, const std::function<void(std::string_view)>& phase) {
-    Require(static_cast<bool>(transport), "unavailable");
-    return Ensure(executable, accounts, cancelled, phase, transport);
-}
-#endif
 }

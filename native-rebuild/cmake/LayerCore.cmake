@@ -38,25 +38,17 @@ add_library(lume-core STATIC
   core/calendar/calendar_controller.cpp
   core/calendar/calendar_preferences_codec.cpp
   core/calendar/calendar_preferences_store.cpp
-  core/lifecycle/service_container.cpp
   core/window/window_geometry.cpp
   core/window/screen_fit.cpp
-  core/window/window_service.cpp
   core/glass/glass_geometry.cpp
-  core/glass/glass_service.cpp
   core/settings/settings_store.cpp
   core/settings/config_migrator.cpp
   core/settings/json_settings_codec.cpp
   core/widget/widget_registry.cpp
   core/widget/widget_service.cpp
-  core/bridge/message_router.cpp
-  core/webview/webview_host.cpp
-  core/wallpaper/wallpaper_service.cpp
   core/wallpaper/playback_preferences.cpp
   core/wallpaper/catalog.cpp
   core/wallpaper/library.cpp
-  core/wallpaper/favorites.cpp
-  core/ui/home_screen_model.cpp
   core/ui/page_bridge.cpp
   core/ui/page_lifecycle_protocol.cpp
   core/ui/webview_lifecycle.cpp
@@ -67,8 +59,6 @@ add_library(lume-core STATIC
   core/ui/calendar_page_state.cpp
   core/music/music_model.cpp
   core/music/music_library.cpp
-  core/music/music_cache.cpp
-  core/music/music_provider.cpp
   core/music/melody_analysis.cpp
   core/music/music_lyrics.cpp
   core/music/music_online_lyrics.cpp

@@ -3,6 +3,7 @@
 // Written for Lume without its code: the native host owns the file, this page
 // only edits. The manager uses only the command/message validators below.
 import { t } from "./localization.js";
+import { escapeHTML as escapeHtml } from "./dom.js";
 import { formatMarkdown } from "./notes-formatting.js";
 
 const MAX_NOTES = 500;
@@ -62,8 +63,6 @@ export function validNotesMessage(m) {
   return false;
 }
 
-const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const pad = (n) => String(n).padStart(2, "0");
 const day = (ms) => { const d = new Date(ms); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const clock = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };

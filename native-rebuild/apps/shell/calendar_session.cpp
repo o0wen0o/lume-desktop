@@ -35,12 +35,10 @@ void CalendarSession::SetMaterialSelectionHandler(MaterialSelectionHandler handl
 bool CalendarSession::Apply(calendar::Action action) { return !stopped_ && controller_.Handle(action); }
 std::wstring CalendarSession::State(ui::CalendarPageResult result) const {
     auto state=ui::CalendarPageState(controller_,loaded_.status,result);
-    const auto material=runtime_.MaterialState();
-    const wchar_t* status=material==platform::windows::WidgetMaterialState::Ready?L"native-ready":
-        material==platform::windows::WidgetMaterialState::Starting?L"native-starting":
-        material==platform::windows::WidgetMaterialState::Detached?L"inactive":L"transparent-fallback";
+    const std::string_view status=platform::windows::MaterialStatusName(runtime_.MaterialState());
     const auto offset=state.find(L"transparent-fallback");
-    if(offset!=std::wstring::npos)state.replace(offset,std::wstring_view(L"transparent-fallback").size(),status);
+    if(offset!=std::wstring::npos)
+        state.replace(offset,std::wstring_view(L"transparent-fallback").size(),std::wstring(status.begin(),status.end()));
     return state;
 }
 std::optional<std::wstring> CalendarSession::HandlePage(ui::PageCommand command,HWND owner) {

@@ -5,7 +5,6 @@ namespace lume::almanac {
 namespace {
 #include "core/almanac/almanac_data.inc"
 #include "core/almanac/almanac_directions.inc"
-int BeforeYear(int year){const int y=year-1;return y*365+y/4-y/100+y/400;}
 std::string_view String(std::uint16_t index){return kStrings+kOffsets[index];}
 std::vector<std::string_view> Activities(std::uint16_t index){
     const auto span=kLists[index];std::vector<std::string_view> out;out.reserve(span.count);
@@ -15,7 +14,7 @@ std::vector<std::string_view> Activities(std::uint16_t index){
 }
 std::optional<Day> Lookup(calendar::Date date){
     if(date.year<1900||date.year>2100||!calendar::IsValidDate(date))return {};
-    const auto index=BeforeYear(date.year)-BeforeYear(1900)+calendar::DayOfYear(date)-1;
+    const auto index=calendar::DaysSinceUnixEpoch(date)-calendar::DaysSinceUnixEpoch({1900,1,1});
     constexpr std::string_view week[]={u8"日",u8"一",u8"二",u8"三",u8"四",u8"五",u8"六"};
     Day day;day.lunarDate=calendar::LookupLunar(date).lunarDate;
     day.year=String(kYears[kDayCycles[index*3]]);

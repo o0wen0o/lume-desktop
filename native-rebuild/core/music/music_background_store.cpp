@@ -85,7 +85,6 @@ MusicBackgroundResult MusicBackgroundStore::Load() {
         sourceWallpaperId_ = record->sourceWallpaperId;
         previous_ = main.state == FileState::Valid && backup.state == FileState::Valid ? backup.media : std::nullopt;
         previousStorage_ = previous_ ? backup.storage : MusicBackgroundStorage::Plain;
-        previousSourceWallpaperId_ = previous_ ? backup.sourceWallpaperId : std::string{};
         revision_ = record->revision;
         writable_ = true;
         return MusicBackgroundResult::Ready;
@@ -148,11 +147,9 @@ MusicBackgroundResult MusicBackgroundStore::SaveAsset(const std::optional<MusicB
         if (main.state == FileState::Valid) {
             previous_ = main.media;
             previousStorage_ = main.storage;
-            previousSourceWallpaperId_ = main.sourceWallpaperId;
         } else {
             previous_ = backup.media;
             previousStorage_ = backup.storage;
-            previousSourceWallpaperId_ = backup.sourceWallpaperId;
         }
         if (!files_.Rename(temporary, path_)) { cleanup(); return MusicBackgroundResult::Save; }
         storage_ = storage;

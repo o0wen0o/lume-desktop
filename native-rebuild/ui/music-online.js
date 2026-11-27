@@ -7,7 +7,7 @@ const id=value=>text(value,128) && /^[a-zA-Z0-9_.:-]+$/.test(value);
 const reads=['home','explore','playlist','search','favorites','recent'];
 const writes=['like','createPlaylist','addToPlaylist'];
 const errors=['','network','timeout','rate-limited','service','expired','unsupported','unavailable','invalid-response','storage','signed-out','busy','not-found'];
-const membershipBadges=['qq-green-vip','qq-super-vip','netease-vip','netease-svip','kugou-vip','qishui-vip'];
+export const MUSIC_MEMBERSHIP_BADGES=new Set(['qq-green-vip','qq-super-vip','netease-vip','netease-svip','kugou-vip','qishui-vip']);
 const unsafeTrackIds=new Set(['__proto__','constructor','prototype']);
 const connected=account=>account?.status==='signed-in'||!!account?.userId&&['loading','error'].includes(account.status);
 const trackProvider=id=>typeof id==='string'?id.split(':')[0]:'';
@@ -43,7 +43,7 @@ const track=(value,provider)=>{
   return exact(value,['id','title','artist','album','source','artwork','duration'],['vipRequired','membershipBadge']) &&
   !!normalized && ['title','artist','album'].every(key=>text(value[key])) &&
   text(value.artwork,2048) && (value.vipRequired===undefined||typeof value.vipRequired==='boolean') &&
-  (value.membershipBadge===undefined||membershipBadges.includes(value.membershipBadge)) &&
+  (value.membershipBadge===undefined||MUSIC_MEMBERSHIP_BADGES.has(value.membershipBadge)) &&
   Number.isFinite(value.duration) && value.duration>=0 && value.duration<=86400;
 };
 const collection=value=>exact(value,['id','providerId','type','title','artwork','description','owned'],['isLiked']) &&

@@ -8,6 +8,7 @@
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <wincrypt.h>
+#include "platform/windows/text_util.h"
 
 #include <algorithm>
 #include <array>
@@ -305,14 +306,6 @@ std::wstring Wide(const std::string& value) {
         static_cast<int>(value.size()), result.data(), length);
     return result;
 }
-std::string Narrow(const std::wstring& value) {
-    const auto length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(),
-        static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);
-    if (length <= 0) return {};
-    std::string result(length, '\0');
-    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()),
-        result.data(), length, nullptr, nullptr); return result;
-}
 struct Url { std::wstring host, path; INTERNET_PORT port = 443; bool secure = true, local = false; };
 std::optional<Url> ParseUrl(const std::string& value, bool loopback) {
     auto normalized = lume::wallpaper::NormalizeOfficialUrl(value);
@@ -385,7 +378,7 @@ std::string Header(HINTERNET request, DWORD query) {
     if (!WinHttpQueryHeaders(request, query, WINHTTP_HEADER_NAME_BY_INDEX, value.data(), &length, WINHTTP_NO_HEADER_INDEX))
         return {};
     value.resize(length / sizeof(wchar_t)); while (!value.empty() && !value.back()) value.pop_back();
-    return Narrow(value);
+    return lume::text::Utf8(value);
 }
 bool Number(const std::string& value, std::uint64_t& out) {
     out = 0; if (value.empty() || value.size() > 12) return false;
@@ -447,7 +440,7 @@ TransferResult Transfer(std::string urlText, const std::atomic<bool>& cancel, bo
         if (status == 301 || status == 302 || status == 307 || status == 308) {
             auto location = Header(operation.Get(), WINHTTP_QUERY_LOCATION);
             if (!location.empty() && location.front() == '/' && location.rfind("//", 0) != 0)
-                location = (url->secure ? "https://" : "http://") + Narrow(url->host) +
+                location = (url->secure ? "https://" : "http://") + lume::text::Utf8(url->host) +
                     (url->local ? ":" + std::to_string(url->port) : "") + location;
             auto next = ParseUrl(location, loopback);
             if (!next || redirects == 3 || (!url->local && next->local))

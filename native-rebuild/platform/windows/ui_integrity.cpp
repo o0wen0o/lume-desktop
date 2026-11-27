@@ -20,14 +20,26 @@ struct Handle {
     explicit Handle(HANDLE file):value(file){}
     ~Handle(){if(value!=INVALID_HANDLE_VALUE)CloseHandle(value);}
 };
-struct Hash {
+// One SHA-256 provider per verification pass; each file only creates a hash
+// object. A failed open is retried by the next file, as when each opened its own.
+struct Sha256 {
     BCRYPT_ALG_HANDLE algorithm=nullptr;
+    Sha256()=default;
+    Sha256(const Sha256&)=delete;
+    Sha256& operator=(const Sha256&)=delete;
+    ~Sha256(){if(algorithm)BCryptCloseAlgorithmProvider(algorithm,0);}
+    BCRYPT_ALG_HANDLE Get(){
+        if(!algorithm&&BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0)algorithm=nullptr;
+        return algorithm;
+    }
+};
+struct Hash {
     BCRYPT_HASH_HANDLE hash=nullptr;
-    Hash(){
-        if(BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)>=0)
+    explicit Hash(Sha256& provider){
+        if(const auto algorithm=provider.Get())
             BCryptCreateHash(algorithm,&hash,nullptr,0,nullptr,0,0);
     }
-    ~Hash(){if(hash)BCryptDestroyHash(hash);if(algorithm)BCryptCloseAlgorithmProvider(algorithm,0);}
+    ~Hash(){if(hash)BCryptDestroyHash(hash);}
     bool Add(const void* data,ULONG length){return hash&&BCryptHashData(hash,static_cast<PUCHAR>(const_cast<void*>(data)),length,0)>=0;}
     std::string Finish(){
         std::array<UCHAR,32> digest{};
@@ -59,7 +71,7 @@ bool Directory(const fs::path& root,bool create){
     }
     return true;
 }
-bool Matches(const fs::path& root,const UiIntegrityEntry& entry){
+bool Matches(Sha256& sha,const fs::path& root,const UiIntegrityEntry& entry){
     const auto path=root/fs::path(entry.relative);
     if(!Directory(path.parent_path(),false))return false;
     Handle file(CreateFileW(Native(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
@@ -68,7 +80,7 @@ bool Matches(const fs::path& root,const UiIntegrityEntry& entry){
     if(file.value==INVALID_HANDLE_VALUE||!GetFileInformationByHandle(file.value,&info)||
         (info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))||
         ((static_cast<std::uint64_t>(info.nFileSizeHigh)<<32)|info.nFileSizeLow)!=entry.bytes)return false;
-    Hash hash;std::array<unsigned char,65536> buffer{};DWORD read=0;
+    Hash hash(sha);std::array<unsigned char,65536> buffer{};DWORD read=0;
     for(;;){
         if(!ReadFile(file.value,buffer.data(),static_cast<DWORD>(buffer.size()),&read,nullptr))return false;
         if(!read)break;
@@ -76,7 +88,7 @@ bool Matches(const fs::path& root,const UiIntegrityEntry& entry){
     }
     return hash.Finish()==entry.sha256;
 }
-bool CopyVerified(const fs::path& source,const fs::path& cache,const UiIntegrityEntry& entry){
+bool CopyVerified(Sha256& sha,const fs::path& source,const fs::path& cache,const UiIntegrityEntry& entry){
     const auto from=source/fs::path(entry.relative),to=cache/fs::path(entry.relative);
     if(!Directory(from.parent_path(),false)||!Directory(to.parent_path(),true))return false;
     // Bound the snapshot before writing. It remains pinned against concurrent
@@ -89,7 +101,7 @@ bool CopyVerified(const fs::path& source,const fs::path& cache,const UiIntegrity
         ((static_cast<std::uint64_t>(info.nFileSizeHigh)<<32)|info.nFileSizeLow)!=entry.bytes)return false;
     std::vector<unsigned char> bytes(static_cast<std::size_t>(entry.bytes));DWORD count=0;
     if(!bytes.empty()&&(!ReadFile(input.value,bytes.data(),static_cast<DWORD>(bytes.size()),&count,nullptr)||count!=bytes.size()))return false;
-    Hash hash;
+    Hash hash(sha);
     if(!hash.Add(bytes.data(),static_cast<ULONG>(bytes.size()))||hash.Finish()!=entry.sha256)return false;
     const auto temporary=to.wstring()+L".repair-"+std::to_wstring(GetCurrentProcessId())+L".tmp";
     bool written=false;
@@ -106,7 +118,7 @@ bool CopyVerified(const fs::path& source,const fs::path& cache,const UiIntegrity
     if(!MoveFileExW(Native(temporary).c_str(),Native(to).c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
         DeleteFileW(Native(temporary).c_str());return false;
     }
-    return Matches(cache,entry);
+    return Matches(sha,cache,entry);
 }
 }
 const std::vector<UiIntegrityEntry>& BuiltUiManifest(){return UiIntegrityEntries;}
@@ -115,9 +127,10 @@ UiIntegrityResult PrepareUiDirectory(const fs::path& ui,const fs::path& backup,c
     const std::vector<UiIntegrityEntry>& entries){
     UiIntegrityResult result;
     if(entries.empty()){result.failedFile=L"UI manifest";return result;}
+    Sha256 sha;
     for(const auto& entry:entries){
         if(!Relative(entry)){result.failedFile=L"UI manifest";return result;}
-        if(!Matches(ui,entry)){
+        if(!Matches(sha,ui,entry)){
             if(result.failedFile.empty())result.failedFile=entry.relative;
             ++result.damaged;
         }
@@ -125,15 +138,15 @@ UiIntegrityResult PrepareUiDirectory(const fs::path& ui,const fs::path& backup,c
     if(!result.damaged){result.directory=ui;return result;}
     // The installer already flushed and verified this independent copy. Prefer
     // it directly when intact: recovery must not copy the entire asset tree at boot.
-    if(std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(backup,entry);})){result.directory=backup;result.recovered=true;result.failedFile.clear();return result;}
+    if(std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(sha,backup,entry);})){result.directory=backup;result.recovered=true;result.failedFile.clear();return result;}
     if(cache.empty())return result;
-    const bool cached=std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(cache,entry);});
+    const bool cached=std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(sha,cache,entry);});
     if(!cached){
         if(!Directory(cache,true))return result;
         for(const auto& entry:entries){
-            if(Matches(cache,entry))continue;
-            const auto source=Matches(ui,entry)?ui:backup;
-            if(!Matches(source,entry)||!CopyVerified(source,cache,entry)){result.failedFile=entry.relative;return result;}
+            if(Matches(sha,cache,entry))continue;
+            const auto source=Matches(sha,ui,entry)?ui:backup;
+            if(!Matches(sha,source,entry)||!CopyVerified(sha,source,cache,entry)){result.failedFile=entry.relative;return result;}
         }
     }
     result.directory=cache;result.recovered=true;result.failedFile.clear();return result;

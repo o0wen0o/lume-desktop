@@ -3,15 +3,11 @@
 # layer any of its sources belong to.
 
 add_library(lume-platform-windows STATIC
-  platform/windows/win32_window_backend.cpp
-  platform/windows/d3d11_glass_backend.cpp
-  platform/windows/webview2_runtime.cpp
   platform/windows/mpv_process_controller.cpp
   platform/windows/diagnostics/runtime_log.cpp
   platform/windows/wallpaper/media_server.cpp
   platform/windows/wallpaper/static_image.cpp
   platform/windows/wallpaper/system_wallpaper.cpp
-  platform/windows/native_home_window.cpp
   platform/windows/local_settings_file_store.cpp
   platform/windows/todo/windows_local_time.cpp
 )
@@ -182,9 +178,7 @@ lume_enable_native_warnings(lume-organizer-view)
 add_dependencies(lume-organizer-view LumeIconHost)
 
 add_library(lume-native-calendar STATIC
-  platform/windows/calendar/calendar_todo_editor.cpp
   platform/windows/calendar/calendar_todo_picker.cpp
-  platform/windows/calendar/calendar_todo_draft.cpp
   platform/windows/calendar/calendar_todo_form_layout.cpp
   platform/windows/calendar/calendar_todo_ui.cpp
   platform/windows/calendar/native_calendar_todos.cpp

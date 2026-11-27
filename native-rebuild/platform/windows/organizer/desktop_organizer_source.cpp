@@ -11,6 +11,8 @@
 #include <mutex>
 #include <set>
 #include <thread>
+#include <utility>
+#include <vector>
 namespace lume::platform::windows {
 namespace {
 constexpr UINT Changed=WM_APP+0x6c1,Ready=WM_APP+0x6c2;
@@ -87,9 +89,13 @@ organizer::DesktopSnapshot ReadDesktop(const std::atomic_bool& stop,const std::v
         }
         if(error)result.complete=false;
     }
-    std::sort(result.entries.begin(),result.entries.end(),[](const auto& a,const auto& b){
-        return OrganizerSearchKey(a.item.name)<OrganizerSearchKey(b.item.name);
-    });
+    // Each name's search key is built once, not at every comparison.
+    std::vector<std::pair<std::string,std::size_t>> keys;keys.reserve(result.entries.size());
+    for(std::size_t i=0;i<result.entries.size();++i)keys.emplace_back(OrganizerSearchKey(result.entries[i].item.name),i);
+    std::sort(keys.begin(),keys.end());
+    decltype(result.entries) sorted;sorted.reserve(keys.size());
+    for(const auto& key:keys)sorted.push_back(std::move(result.entries[key.second]));
+    result.entries=std::move(sorted);
     if(SUCCEEDED(initialized))CoUninitialize();
     return result;
 }

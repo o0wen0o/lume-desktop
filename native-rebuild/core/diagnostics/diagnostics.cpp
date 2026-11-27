@@ -497,12 +497,6 @@ bool Collector::Clear() {
     return storageAvailable_;
 }
 
-std::string Collector::StorageStatus() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (path_.empty()) return "unavailable";
-    return storageAvailable_ ? "ready" : "failed";
-}
-
 std::uint64_t Collector::Revision() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return revision_;

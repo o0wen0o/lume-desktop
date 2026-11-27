@@ -1,6 +1,5 @@
 import {t} from './localization.js';
 import {compactWidgetThumbnail,compactTimeReadings} from './compact-widget-thumbnails.js';
-import {syncSettingsControlBusy} from './settings-frame.js';
 
 // Numeric IDs match core/dynamic_island/compact_widgets.h and the native wire.
 export const compactWidgets=[
@@ -40,11 +39,6 @@ const selectedWidget=(state,side)=>{
   const id=state.dynamicIsland[side+'Widget']??0;
   return compactWidgets[id]?id:0;
 };
-export function compactSelectionLabel(state){
-  const side=state.islandCompactSide==='right'?'right':'left';
-  const item=compactWidgets[selectedWidget(state,side)];
-  return `${side==='left'?t('左侧','Left'):t('右侧','Right')} · ${t(item[1],item[2])}`;
-}
 function selectionHint(side){return side==='left'?t('点上方预览的右半边可切到右侧','Click the right half of the preview to select the right side'):
   t('点上方预览的左半边可切到左侧','Click the left half of the preview to select the left side');}
 const snapshotReadings=state=>new Map([
@@ -72,28 +66,4 @@ export function compactWidgetPicker(state){
         <span class="island-compact-picker__name">${t(item[1],item[2])}</span></button>`;
     }).join('')}</div></div>`).join('')}
   </section>`;
-}
-export function syncCompactWidgetPicker(root,state){
-  const picker=root.querySelector('.island-compact-picker');if(!picker)return;
-  const side=state.islandCompactSide==='right'?'right':'left',selected=selectedWidget(state,side);
-  const readings=snapshotReadings(state);
-  const updateSample=(sample,id)=>{
-    const row=readings.get(id),key=JSON.stringify([id,row]);
-    if(sample.dataset.reading===key)return;
-    sample.innerHTML=compactWidgetThumbnail(id,row);sample.dataset.reading=key;
-  };
-  root.querySelectorAll('[data-island-compact-side]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.islandCompactSide===side)));
-  picker.querySelectorAll('[data-island-compact-widget]').forEach(button=>{
-    const id=Number(button.dataset.islandCompactWidget);
-    button.setAttribute('aria-pressed',String(selected===id));
-    syncSettingsControlBusy(button,['loading','saving','unavailable'].includes(state.dynamicIslandStatus));
-    button.toggleAttribute('data-island-pending',state.dynamicIslandStatus==='saving');
-    updateSample(button.querySelector('[data-island-compact-sample]'),id);
-  });
-  const id=selected,item=compactWidgets[id];
-  picker.querySelector('[data-island-selection-side]').textContent=side==='left'?t('左侧图标','Left widget'):t('右侧图标','Right widget');
-  picker.querySelector('[data-island-selection-name]').textContent=t(item[1],item[2]);
-  picker.querySelector('[data-island-selection-hint]').textContent=selectionHint(side);
-  const sample=picker.querySelector('[data-island-selection-sample]');
-  updateSample(sample,id);sample.dataset.widget=String(id);
 }

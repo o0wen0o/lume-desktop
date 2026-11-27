@@ -1,5 +1,5 @@
 import {escapeHTML as h,toggle} from './dom.js';
-import {settingsFrame,settingsGroup,syncSettingsControlBusy} from './settings-frame.js';
+import {settingsFrame,settingsGroup,syncSettingsControlBusy,glassMaterialOptions} from './settings-frame.js';
 import {t} from './localization.js';
 import {settingsRange,syncSettingsRange} from './settings-range.js';
 import {shortcutFromEvent,shortcutLabel,validRadialShortcut} from './radial.js';
@@ -7,14 +7,10 @@ import {shortcutFromEvent,shortcutLabel,validRadialShortcut} from './radial.js';
 // The control center at the Dock's right end (protocol key "systemTray"), paired with dock::SystemTrayAvailable.
 const systemTrayAvailable=true;
 
-const materials=()=>[['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')],['none',t('无','None')]];
+const materials=()=>[...glassMaterialOptions(),['none',t('无','None')]];
 export const dockAnimationDurationDefault=400;
 export const dockReflectionDefaults={reflectionRatio:50,reflectionTransparency:50};
 export const dockSummonShortcutDefault=2093;
-export const dockIconScales=Array.from({length:71},(_,index)=>50+index);
-export const dockPositions=Array.from({length:101},(_,index)=>index);
-export const dockPositionOffsets=Array.from({length:51},(_,index)=>index);
-export const dockBottomOffsets=Array.from({length:161},(_,index)=>index);
 export const dockIconSpacings=Array.from({length:21},(_,index)=>4+index);
 const busy=state=>['loading','saving'].includes(state.dockStatus);
 const count=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000;

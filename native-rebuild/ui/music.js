@@ -2,15 +2,15 @@ import {MUSIC_ICONS} from './music-icons.js';
 import {musicCollectionKey} from './music-collections.js';
 import {musicPlayerPanel} from './music-player-panel.js';
 import {musicProviderButtons,MUSIC_PROVIDERS} from './music-provider-account.js';
-import {musicOnlineError,musicTrackLiked,canLikeMusicTrack} from './music-online.js';
+import {musicOnlineError,musicTrackLiked,canLikeMusicTrack,MUSIC_MEMBERSHIP_BADGES as membershipBadges} from './music-online.js';
 import {settingsFrame} from './settings-frame.js';
+import {escapeHTML} from './dom.js';
 
 const icon = name => MUSIC_ICONS[name] || MUSIC_ICONS.queue;
 const text = value => typeof value === 'string' ? value : '';
 const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const onlineTrack = track => MUSIC_PROVIDERS.some(provider=>track?.id?.startsWith(`${provider}:`));
 const localTrack = track => track?.id?.startsWith('local-');
-const membershipBadges = new Set(['qq-green-vip','qq-super-vip','netease-vip','netease-svip','kugou-vip','qishui-vip']);
 const qualityOptions = {
   netease:[
     ['hires','Hi-Res','Hi-Res 音质','netease-vip'],
@@ -46,9 +46,7 @@ export function musicMembershipBlocked(library, kind) {
   return held ? '' : `需要${membershipNames[kind]}`;
 }
 const audioQualities = new Set(Object.values(qualityOptions).flat().map(option=>option[0]));
-const escapeHtml = value => text(value).replace(/[&<>"']/g, character => ({
-  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
-}[character]));
+const escapeHtml = value => escapeHTML(text(value));
 
 function safeImage(value) {
   if (typeof value !== 'string' || value.length > 262144) return '';

@@ -23,10 +23,6 @@ int Digits(std::string_view value, std::size_t start, std::size_t length) {
     }
     return result;
 }
-int BeforeYear(int year) {
-    const int previous = year - 1;
-    return 365 * previous + previous / 4 - previous / 100 + previous / 400;
-}
 bool SourceUrl(const Snapshot& value) {
     if (value.sourceUrl.empty()) return true;
     if (value.source == Source::MetNorway)
@@ -71,7 +67,7 @@ std::optional<Millis> ParseLocalMinute(std::string_view text, int offsetMinutes)
     calendar::Date date{Digits(text, 0, 4), Digits(text, 5, 2), Digits(text, 8, 2)};
     const int hour = Digits(text, 11, 2), minute = Digits(text, 14, 2);
     if (!calendar::IsValidDate(date) || hour < 0 || hour > 23 || minute < 0 || minute > 59) return {};
-    const auto days = BeforeYear(date.year) + calendar::DayOfYear(date) - 1 - BeforeYear(1970);
+    const auto days = calendar::DaysSinceUnixEpoch(date);
     return days * Day + hour * Hour + (minute - offsetMinutes) * 60000LL;
 }
 std::optional<Millis> ParseUtc(std::string_view text) {

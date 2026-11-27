@@ -8,9 +8,6 @@
 
 namespace lume::shell {
 
-// The line whose time contains position; a gap shorter than a few seconds
-// keeps the previous line instead of blinking empty.
-std::wstring LyricLineAt(const std::vector<music::LyricLine>& lines, double position);
 // The island's timed form of lyric lines (empty lines kept as gaps).
 dynamic_island::LyricCues LyricCuesOf(const std::vector<music::LyricLine>& lines);
 

@@ -1,4 +1,5 @@
 #include "platform/windows/weather/weather_http.h"
+#include "platform/windows/text_util.h"
 #include <windows.h>
 #include <winhttp.h>
 #include <algorithm>
@@ -27,15 +28,7 @@ std::wstring Wide(std::string_view text) {
     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()), output.data(), length);
     return output;
 }
-std::string Utf8(std::wstring_view text) {
-    const auto length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(),
-        static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
-    if (length <= 0) return {};
-    std::string output(static_cast<std::size_t>(length), '\0');
-    WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()),
-        output.data(), length, nullptr, nullptr);
-    return output;
-}
+using lume::text::Utf8;
 bool Text(std::string_view text) {
     return text.size() <= 4096 && std::none_of(text.begin(), text.end(),
         [](unsigned char c) { return c < 32 || c == 127; });

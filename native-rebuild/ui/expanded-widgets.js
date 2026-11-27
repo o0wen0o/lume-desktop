@@ -179,8 +179,8 @@ export function mountExpandedWidgetPicker(root,{getState,onChange}){
     }
     if(stopped.focus?.isConnected&&!stopped.focus.disabled)stopped.focus.focus({preventScroll:true});
   };
-  const layoutBox=(node,grid)=>{
-    const box=grid.getBoundingClientRect(),scale=box.width/grid.offsetWidth||1;
+  const layoutBox=(node,grid,box=grid.getBoundingClientRect())=>{
+    const scale=box.width/grid.offsetWidth||1;
     return {left:box.left+node.offsetLeft*scale,top:box.top+node.offsetTop*scale,
       width:node.offsetWidth*scale,height:node.offsetHeight*scale,scale};
   };
@@ -188,9 +188,10 @@ export function mountExpandedWidgetPicker(root,{getState,onChange}){
     const value=drag;if(!value?.active)return;
     if(!value.node.isConnected||value.picker.closest('[hidden]')||busy(getState())){finish(false);return;}
     if(inside(value)){
-      const nodes=[...value.grid.querySelectorAll(chipSelector)].filter(node=>current().includes(widgetId(node)));
+      const layout=current(),gridBox=value.grid.getBoundingClientRect();
+      const nodes=[...value.grid.querySelectorAll(chipSelector)].filter(node=>layout.includes(widgetId(node)));
       const target=nodes.reduce((nearest,node)=>{
-        const box=layoutBox(node,value.grid),distance=(value.x-box.left-box.width/2)**2+(value.y-box.top-box.height/2)**2;
+        const box=layoutBox(node,value.grid,gridBox),distance=(value.x-box.left-box.width/2)**2+(value.y-box.top-box.height/2)**2;
         return !nearest||distance<nearest.distance?{node,distance}:nearest;
       },null)?.node;
       if(target&&target!==value.node){

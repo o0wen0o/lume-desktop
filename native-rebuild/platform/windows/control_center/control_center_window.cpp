@@ -255,14 +255,14 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
 
     std::wstring T(const wchar_t* zh,const wchar_t* translated)const{return en?translated:zh;}
     unsigned Dpi()const{return window?GetDpiForWindow(window):GetDpiForSystem();}
-    Json Group(const char* key)const{const auto found=state.find(key);return found!=state.end()&&found->is_object()?*found:Json::object();}
+    const Json& Group(const char* key)const{static const Json empty=Json::object();const auto found=state.find(key);return found!=state.end()&&found->is_object()?*found:empty;}
     bool Available(const char* key)const{return fresh&&Group(key).value("available",false);}
     Json Value(const std::string& key,Json actual){
         const auto found=pending.find(key);if(found==pending.end())return actual;
         if(found->second.value==actual||GetTickCount64()>found->second.until){pending.erase(found);return actual;}
         return found->second.value;
     }
-    bool On(const std::string& key){const auto group=Group(key.c_str());return Value(key,group.value("on",false)).get<bool>();}
+    bool On(const std::string& key){const auto& group=Group(key.c_str());return Value(key,group.value("on",false)).get<bool>();}
     std::uint32_t Accent()const{
         const auto text=state.value("accent",std::string{});
         if(text.size()==7&&text[0]=='#'){unsigned color=0;if(std::sscanf(text.c_str()+1,"%x",&color)==1)return color&0xffffff;}
@@ -347,7 +347,7 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
             Hit({x+127,y,38,72},"page",key);}
     }
     void Slider(float y,const char* key,const char* group,const std::string& glyph){
-        const auto info=Group(group);const bool available=fresh&&info.value("available",false);
+        const auto& info=Group(group);const bool available=fresh&&info.value("available",false);
         Panel({16,y,340,40},14,available?.06f:.04f);
         const bool muted=std::string(key)=="volume"&&Value("mute",info.value("muted",false)).get<bool>();
         Glyph(muted?"muted":glyph,28,y+10,available?1.f:.45f);
@@ -360,8 +360,8 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     }
     void Main(){
         Text(T(L"控制中心",L"Control center"),{16,16,96,32},15,1,true);Glyph("settings",329,22);Hit({322,16,34,32},"settings","home");
-        const auto wifi=Group("wifi");Panel({115,17,145,30},15,.08f);Text(settingsFailed?T(L"设置未能打开",L"Settings unavailable"):state.value("ethernet",false)?T(L"以太网",L"Ethernet"):Wide(wifi.value("ssid",std::string{})),{124,16,127,32},12,.8f);
-        const auto battery=Group("battery");if(battery.value("available",false))Text(std::to_wstring(battery.value("percent",0))+L"%",{269,16,50,32},12,.75f);
+        const auto& wifi=Group("wifi");Panel({115,17,145,30},15,.08f);Text(settingsFailed?T(L"设置未能打开",L"Settings unavailable"):state.value("ethernet",false)?T(L"以太网",L"Ethernet"):Wide(wifi.value("ssid",std::string{})),{124,16,127,32},12,.8f);
+        const auto& battery=Group("battery");if(battery.value("available",false))Text(std::to_wstring(battery.value("percent",0))+L"%",{269,16,50,32},12,.75f);
         const auto sub=[&](const char* key){return !Available(key)?T(L"不可用",L"Unavailable"):On(key)?T(L"已开启",L"On"):T(L"已关闭",L"Off");};
         Tile(16,60,"wifi",L"Wi-Fi",wifi.value("ssid",std::string{}).empty()?sub("wifi"):Wide(wifi["ssid"].get<std::string>()),true);
         Tile(191,60,"bluetooth",T(L"蓝牙",L"Bluetooth"),sub("bluetooth"),true);
@@ -371,14 +371,14 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         Tile(16,142,"hotspot",T(L"移动热点",L"Mobile hotspot"),hotSub,false);
         Tile(191,142,"airplane",T(L"飞行模式",L"Airplane mode"),sub("airplane"),false);
         Slider(226,"volume","audio","volume");Slider(278,"brightness","brightness","sun");
-        const auto audio=Group("audio"),brightness=Group("brightness");
+        const auto &audio=Group("audio"),&brightness=Group("brightness");
         for(int i=0;i<2;++i){const auto& group=i?brightness:audio;const char* list=i?"displays":"outputs";const char* key=i?"display":"output";
             const auto choices=group.value(list,Json::array());std::wstring name;
             for(const auto& item:choices)if(item.value("id",std::string{})==group.value(key,std::string{}))name=Wide(item.value("name",std::string{}));
             Button({16+i*175.f,330,165,34},name.empty()?(i?T(L"显示器",L"Display"):T(L"音频输出",L"Audio output")):name,"picker",key,!choices.empty()&&fresh);}
         if(state.value("tray",false)){Glyph("tray",30,387);Button({16,376,340,40},trayBusy?T(L"正在打开托盘…",L"Opening notification icons…"):trayFailed?T(L"托盘未能打开，点击重试",L"Could not open icons. Retry"):T(L"系统托盘图标",L"Notification icons"),"tray",{},!trayBusy);}
         if(!picker.empty()){
-            const auto group=Group(picker=="output"?"audio":"brightness");const auto choices=group.value(picker=="output"?"outputs":"displays",Json::array());
+            const auto& group=Group(picker=="output"?"audio":"brightness");const auto choices=group.value(picker=="output"?"outputs":"displays",Json::array());
             const auto count=std::min<std::size_t>(choices.size(),8);pickerScroll=std::clamp(pickerScroll,0,std::max(0,static_cast<int>(choices.size())-8));const float y=326-static_cast<float>(count)*36;
             canvas->Rounded({20,y-4,332,static_cast<float>(count)*36+8},14,0x2a2a30);
             for(std::size_t i=0;i<count;++i){const auto& choice=choices[i+static_cast<std::size_t>(pickerScroll)];Button({24,y+i*36.f,324,34},Wide(choice.value("name",std::string{})),picker,choice.value("id",std::string{}));}
@@ -391,18 +391,22 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         const float footer=height-44;
         Button({16,footer,wifi?248.f:340.f,34},settingsFailed?T(L"设置未能打开，重试",L"Couldn't open settings. Retry"):wifi?T(L"更多 Wi-Fi 设置",L"More Wi-Fi settings"):T(L"更多蓝牙设置",L"More Bluetooth settings"),"settings",wifi?"wifi-more":"bluetooth");
         if(wifi)Button({270,footer,86,34},T(L"刷新",L"Refresh"),"scan",{},Available("wifi"));
-        const auto rows=state.value(wifi?"networks":"devices",Json::array());
+        // Read the lists by reference; state is not replaced while rendering.
+        static const Json noRows=Json::array(),noStatus=Json::object();
+        const auto member=[&](const char* key,const Json& fallback)->const Json&{const auto found=state.find(key);return found!=state.end()?*found:fallback;};
+        const auto& rows=member(wifi?"networks":"devices",noRows);
         const int total=static_cast<int>(rows.size()),visible=std::max(1,static_cast<int>((footer-54)/48));scroll=std::clamp(scroll,0,std::max(0,total-visible));
         const auto message=!fresh?T(L"正在读取…",L"Loading…"):!Available(page.c_str())?T(L"当前不可用",L"Unavailable"):!on?T(L"已关闭",L"Off"):!state.contains(wifi?"networks":"devices")?T(L"正在读取…",L"Loading…"):rows.empty()?T(L"未找到设备或网络",L"Nothing found nearby"):L"";
         if(!message.empty()){Text(message,{16,54,340,std::max(20.f,footer-54)},13,.65f,false,WidgetTextAlign::Center);return;}
+        const auto& join=member("join",noStatus);const auto& pair=member("pair",noStatus);
         for(int i=0;i<visible&&i+scroll<total;++i){const auto& row=rows[static_cast<std::size_t>(i+scroll)];const float y=54+i*48.f;
             const bool connected=row.value("connected",false);Panel({16,y,340,44},8,connected?.12f:.06f);
             const int signal=row.value("signal",0);Glyph(wifi?"wifi":"bluetooth",28,y+13,1,signal>=75?4:signal>=50?3:signal>=25?2:1);const auto name=row.value(wifi?"ssid":"name",std::string{});
             Text(Wide(name),{62,y+2,196,22},13,1,true);
             std::wstring subtitle=connected?T(L"已连接",L"Connected"):wifi?(row.value("secured",false)?T(L"安全",L"Secured"):T(L"开放",L"Open network")):row.value("paired",true)?T(L"已配对 · 未连接",L"Paired · Disconnected"):T(L"未配对",L"Not paired");
-            const auto join=state.value("join",Json::object());if(wifi&&join.value("ssid",std::string{})==name){const auto status=join.value("status",std::string{});
+            if(wifi&&join.value("ssid",std::string{})==name){const auto status=join.value("status",std::string{});
                 if(status=="started")subtitle=T(L"正在连接…",L"Connecting…");else if(status=="failed"||status=="needs-password")subtitle=T(L"连接失败，请重试",L"Could not connect. Try again.");else if(status=="unsupported")subtitle=T(L"请在 Windows 设置中连接",L"Use Windows settings");}
-            const auto pair=state.value("pair",Json::object());if(!wifi&&pair.value("id",std::string{})==row.value("id",std::string{})&&!pair.value("success",true))subtitle=T(L"请在 Windows 设置中配对",L"Pair in Windows settings");
+            if(!wifi&&pair.value("id",std::string{})==row.value("id",std::string{})&&!pair.value("success",true))subtitle=T(L"请在 Windows 设置中配对",L"Pair in Windows settings");
             Text(subtitle,{62,y+23,202,18},11.5f,.65f);
             if(wifi)Button({270,y+6,76,32},connected?T(L"断开",L"Disconnect"):T(L"连接",L"Connect"),connected?"disconnect":"network",row,Available("wifi"));
             else if(row.value("canPair",false))Button({270,y+6,76,32},T(L"配对",L"Pair"),"pair",row.value("id",std::string{}));
@@ -568,7 +572,7 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
                 for(int i=0;i<count;++i){self->focus=self->focus<0?(previous?count-1:0):(self->focus+(previous?count-1:1))%count;
                     if(self->hits[static_cast<std::size_t>(self->focus)].enabled)break;}self->Render();}
             else if((wp==VK_LEFT||wp==VK_RIGHT||wp==VK_UP||wp==VK_DOWN||wp==VK_HOME||wp==VK_END)&&self->focus>=0&&static_cast<std::size_t>(self->focus)<self->hits.size()){
-                const auto hit=self->hits[static_cast<std::size_t>(self->focus)];if(hit.enabled&&hit.key.rfind("slider:",0)==0){const auto key=hit.key.substr(7);const auto info=self->Group(key=="volume"?"audio":"brightness");
+                const auto hit=self->hits[static_cast<std::size_t>(self->focus)];if(hit.enabled&&hit.key.rfind("slider:",0)==0){const auto key=hit.key.substr(7);const auto& info=self->Group(key=="volume"?"audio":"brightness");
                     const int current=self->Value(key,info.value(key=="volume"?"volume":"level",0)).get<int>();
                     self->Push(key,wp==VK_HOME?0:wp==VK_END?100:std::clamp(current+((wp==VK_RIGHT||wp==VK_UP)?1:-1),0,100));self->Render();}}
             else if((wp==VK_RETURN||wp==VK_SPACE)&&self->focus>=0&&static_cast<std::size_t>(self->focus)<self->hits.size()){const auto action=self->hits[static_cast<std::size_t>(self->focus)];self->Activate(action);}return 0;

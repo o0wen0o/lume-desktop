@@ -18,10 +18,6 @@ bool InputReleased(unsigned trigger){
 bool StartScreenshot(capture::ScreenshotEditor& editor,unsigned trigger){
     return InputReleased(trigger)&&editor.Start();
 }
-const char* MaterialStatus(WidgetMaterialState state){
-    switch(state){case WidgetMaterialState::Ready:return "native-ready";case WidgetMaterialState::Starting:return "native-starting";
-        case WidgetMaterialState::TransparentFallback:return "transparent-fallback";default:return "inactive";}
-}
 }
 struct RadialSession::Impl {
     RadialSessionOptions options;Notify notify;std::function<void(bool)> settings;MaterialSelectionHandler materialSelection;
@@ -70,7 +66,7 @@ struct RadialSession::Impl {
     std::wstring State(bool applied=false,bool saved=false)const{
         const auto text=nlohmann::json{{"version",1},{"type","radial-state"},{"enabled",prefs.enabled},
             {"running",Running()},{"visible",window.Visible()},{"material",prefs.frosted?"frosted-glass":"liquid-glass"},
-            {"shortcutCode",prefs.shortcutCode},{"materialStatus",MaterialStatus(window.MaterialState())},
+            {"shortcutCode",prefs.shortcutCode},{"materialStatus",platform::windows::MaterialStatusName(window.MaterialState())},
             {"loadStatus",load},{"error",error},{"result",applied?"applied":"snapshot"},{"saved",saved}}.dump();
         return std::wstring(text.begin(),text.end());
     }

@@ -1,8 +1,7 @@
 import {escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
-const materials=()=>[['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]];
 export function almanacStatus(state) {
   if(state.almanacStatus==='saving')return '';
   if(state.almanacStatus==='loading')return t('正在读取设置...','Loading settings...');

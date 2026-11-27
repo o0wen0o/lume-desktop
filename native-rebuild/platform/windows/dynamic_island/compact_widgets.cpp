@@ -1,5 +1,6 @@
 #include "platform/windows/dynamic_island/compact_widgets.h"
 #include "platform/windows/widget_ui/text_fit.h"
+#include "platform/windows/text_util.h"
 #include "core/calendar/lunar_calendar.h"
 #include <algorithm>
 #include <cmath>
@@ -37,11 +38,6 @@ std::shared_ptr<const WidgetBitmap> Icon(W kind) {
     bitmap->pixels.resize(static_cast<std::size_t>(width)*height);
     if(FAILED(convert->CopyPixels(nullptr,width*4,width*height*4,reinterpret_cast<BYTE*>(bitmap->pixels.data()))))return {};
     icons[index]=bitmap;return bitmap;
-}
-std::wstring Wide(std::string_view s) {
-    const int size=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),static_cast<int>(s.size()),nullptr,0);
-    if(size<=0)return {};std::wstring out(static_cast<std::size_t>(size),0);
-    MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),static_cast<int>(s.size()),out.data(),size);return out;
 }
 CompactValue Text(std::wstring text,std::uint32_t color=0x8abfff){return {std::move(text),{},{},{},color,true};}
 CompactValue Percent(std::optional<double> number,std::uint32_t color) {
@@ -85,7 +81,7 @@ CompactValue ReadCompact(W kind,const CompactData& data,const dynamic_island::We
     const bool fresh=metrics&&GetTickCount64()-metrics->monotonicMillis<6000;
     switch(kind) {
     case W::None:return {};
-    case W::Lunar:{const auto lunar=calendar::LookupLunar(date);return lunar.lunarDate.empty()?CompactValue{}:Text(Wide(lunar.lunarDate),0xffb875);}
+    case W::Lunar:{const auto lunar=calendar::LookupLunar(date);return lunar.lunarDate.empty()?CompactValue{}:Text(lume::text::Wide(lunar.lunarDate),0xffb875);}
     case W::Calendar:swprintf_s(value,L"%s %02u",weekday,t.wDay);return Text(value);
     case W::Date:swprintf_s(value,L"%u/%u",t.wMonth,t.wDay);return Text(value,0xff8f9c);
     case W::Weekday:return Text(weekday);

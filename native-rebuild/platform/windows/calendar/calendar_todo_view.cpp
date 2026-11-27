@@ -1,4 +1,5 @@
 #include "platform/windows/calendar/calendar_todo_view.h"
+#include "platform/windows/text_util.h"
 #include "core/todo/todo_model.h"
 #include <windows.h>
 #include <algorithm>
@@ -83,13 +84,7 @@ CalendarAgendaLayout CalculateAgendaLayout(const CalendarLayout& l,float width){
     a.list={a.heading.x,listTop,a.heading.width,std::max(0.0f,a.area.Bottom()-listTop)};
     a.status={a.list.x,a.area.Bottom()-28,a.list.width,28};return a;
 }
-std::wstring TodoWide(const std::string& s){
-    if(s.empty())return {};
-    const int count=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),static_cast<int>(s.size()),nullptr,0);
-    if(count<=0)return {};
-    std::wstring result(static_cast<std::size_t>(count),L'\0');
-    MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,s.data(),static_cast<int>(s.size()),result.data(),count);return result;
-}
+std::wstring TodoWide(const std::string& s){return lume::text::Wide(s);}
 std::wstring TodoDateText(const todo::LocalDateTime& t,bool date){
     wchar_t value[40]{};
     if(date)swprintf(value,40,L"%04d-%02d-%02d %02d:%02d",t.date.year,t.date.month,t.date.day,t.hour,t.minute);

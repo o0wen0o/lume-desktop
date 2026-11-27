@@ -334,6 +334,11 @@ const Collection* FindCollection(const Preferences& value, std::string_view id) 
                                     [&](const auto& collection) { return collection.id == id; });
     return found == value.collections.end() ? nullptr : &*found;
 }
+// Mutable lookup for the collection mutators; end() when absent.
+static std::vector<Collection>::iterator FindCollectionIter(Preferences& value, std::string_view id) {
+    return std::find_if(value.collections.begin(), value.collections.end(),
+                        [&](const auto& collection) { return collection.id == id; });
+}
 std::vector<Entry> CollectionItems(const Collection& collection, const TextKey& pathKey) {
     std::vector<Entry> items;
     if (!pathKey) return items;
@@ -667,8 +672,7 @@ Change CreateCollection(Preferences& value, std::string id, std::string title) {
 
 Change RenameCollection(Preferences& value, std::string_view id, std::string_view title) {
     if (!ValidCollectionTitle(title)) return Change::Invalid;
-    const auto found = std::find_if(value.collections.begin(), value.collections.end(),
-                                    [&](const auto& collection) { return collection.id == id; });
+    const auto found = FindCollectionIter(value, id);
     if (found == value.collections.end()) return Change::Invalid;
     if (found->title == title) return Change::Unchanged;
     found->title = std::string(title);
@@ -676,8 +680,7 @@ Change RenameCollection(Preferences& value, std::string_view id, std::string_vie
 }
 
 Change DeleteCollection(Preferences& value, std::string_view id) {
-    const auto found = std::find_if(value.collections.begin(), value.collections.end(),
-                                    [&](const auto& collection) { return collection.id == id; });
+    const auto found = FindCollectionIter(value, id);
     if (found == value.collections.end()) return Change::Unchanged;
     for (const auto& path : found->paths) {
         if (std::none_of(value.added.begin(), value.added.end(), [&](const auto& item) { return item == path; })) {
@@ -693,8 +696,7 @@ Change DeleteCollection(Preferences& value, std::string_view id) {
 
 Change AddToCollection(Preferences& value, std::string_view id, const std::vector<std::string>& paths,
                        const TextKey& pathKey) {
-    const auto found = std::find_if(value.collections.begin(), value.collections.end(),
-                                    [&](const auto& collection) { return collection.id == id; });
+    const auto found = FindCollectionIter(value, id);
     if (found == value.collections.end() || !pathKey) return Change::Invalid;
     auto added = value.added;
     std::set<std::string> present;
@@ -732,8 +734,7 @@ Change AddToCollection(Preferences& value, std::string_view id, const std::vecto
 Change RemoveFromCollection(Preferences& value, std::string_view id, std::string_view path,
                             const TextKey& pathKey) {
     if (!pathKey) return Change::Invalid;
-    const auto found = std::find_if(value.collections.begin(), value.collections.end(),
-                                    [&](const auto& collection) { return collection.id == id; });
+    const auto found = FindCollectionIter(value, id);
     if (found == value.collections.end()) return Change::Invalid;
     const auto key = pathKey(path);
     const auto before = found->paths.size();
@@ -746,8 +747,7 @@ Change RemoveFromCollection(Preferences& value, std::string_view id, std::string
 Change ArrangeCollection(Preferences& value, std::string_view id, std::vector<std::string> paths,
                          const TextKey& pathKey) {
     if (!pathKey) return Change::Invalid;
-    const auto found = std::find_if(value.collections.begin(), value.collections.end(),
-                                    [&](const auto& collection) { return collection.id == id; });
+    const auto found = FindCollectionIter(value, id);
     if (found == value.collections.end()) return Change::Invalid;
     std::set<std::string> keys;
     for (const auto& path : paths) {

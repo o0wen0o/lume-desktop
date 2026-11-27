@@ -81,22 +81,6 @@ inline bool BandViolated(HWND window, HWND host) {
         if (IsWindowVisible(above) && !SameFamily(window, above) && BandOf(above) > band) return true;
     return false;
 }
-// An application window (Lume's manager included) lies over part of `window`.
-inline bool CoveredByApplication(HWND window) {
-    RECT bounds{};
-    if (!GetWindowRect(window, &bounds)) return false;
-    for (HWND above = GetWindow(window, GW_HWNDPREV); above; above = GetWindow(above, GW_HWNDPREV)) {
-        if (!IsWindowVisible(above) || IsIconic(above) || InDesktopLayer(above)) continue;
-        if (GetWindowLongW(above, GWL_EXSTYLE) & (WS_EX_TOPMOST | WS_EX_TRANSPARENT)) continue;
-        DWORD pid = 0;
-        GetWindowThreadProcessId(above, &pid);
-        // A widget's own popups (menu, editor) and glass do not cover it.
-        if (pid == GetCurrentProcessId() && (GetWindow(above, GW_OWNER) == window || SurfaceOwner(above))) continue;
-        RECT other{}, overlap{};
-        if (GetWindowRect(above, &other) && IntersectRect(&overlap, &bounds, &other)) return true;
-    }
-    return false;
-}
 inline bool Above(HWND window, HWND other) {
     if (!window || !other) return false;
     for (HWND below = GetWindow(window, GW_HWNDNEXT); below; below = GetWindow(below, GW_HWNDNEXT))

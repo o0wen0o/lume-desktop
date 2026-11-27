@@ -1,5 +1,5 @@
 import {toggle,escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsControlBusy} from './settings-frame.js';
+import {settingsFrame,settingsSelect,syncSettingsControlBusy,glassMaterialOptions} from './settings-frame.js';
 import {t} from './localization.js';
 import {expandedWidgetPicker,syncExpandedWidgetPicker,validExpandedLayout,expandedSelectionSummary,decodeExpandedLayout,encodeExpandedLayout} from './expanded-widgets.js';
 import {todoBoardMarkup} from './todo-board.js';
@@ -78,7 +78,7 @@ export function validIslandPreview(m) {
     (m.error==='render'?m.image===''&&m.width===0&&m.height===0:
       m.width===960&&m.height===300&&m.image.length<1500000&&/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(m.image));
 }
-const materialOptions=()=>[['none',t('纯黑','Black')],['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]];
+const materialOptions=()=>[['none',t('纯黑','Black')],...glassMaterialOptions()];
 const sizeOptions=()=>[['small',t('小','Small')],['standard',t('标准','Standard')],['large',t('大','Large')]];
 // Display switches: [action, state key, label].
 const displayToggles=()=>[

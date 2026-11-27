@@ -11,15 +11,8 @@
 // rollback and error codes, which differ on purpose.
 namespace lume::shell::widget_session {
 
-inline const char* MaterialStatusName(platform::windows::WidgetMaterialState state) {
-    using platform::windows::WidgetMaterialState;
-    return state == WidgetMaterialState::Ready ? "native-ready" : state == WidgetMaterialState::Starting ? "native-starting" :
-        state == WidgetMaterialState::Detached ? "inactive" : "transparent-fallback";
-}
-inline const char* LoadStatusName(widget::LoadState state) {
-    return state == widget::LoadState::Loaded ? "loaded" : state == widget::LoadState::Recovered ? "recovered" :
-        state == widget::LoadState::Failed ? "failed" : "fresh";
-}
+using platform::windows::MaterialStatusName;
+using widget::LoadStatusName;
 
 // The page's "<type>-state" message; every value is ASCII except error, which
 // the sessions only ever set to fixed ASCII codes.

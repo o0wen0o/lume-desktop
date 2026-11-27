@@ -35,7 +35,6 @@ test('installer and package outputs cannot overwrite the accepted old installer'
 test('settings, preview and HTTP client identities use the new release', () => {
   for (const relative of [
     'ui/application-settings.js',
-    'platform/windows/native_home_window.cpp',
     'platform/windows/application_settings/update_transport.cpp',
     'platform/windows/weather/weather_http.cpp',
     'platform/windows/wallpaper/download.cpp',

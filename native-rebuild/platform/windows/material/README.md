@@ -123,9 +123,6 @@ at the user's request; edge highlights and refraction remain. See the
 and [implementation status](../../../../docs/verification/2026-09-26-implementation-status.md)
 for historical checks, first-frame latency and outstanding acceptance.
 
-The earlier `D3D11GlassBackend`/`GlassService` scaffold is not used by this runtime:
-it has no real texture output and must not be treated as material readiness.
-
 ## Source and license
 
 Adapted from the read-only original Lume 1.0.1 native renderer at

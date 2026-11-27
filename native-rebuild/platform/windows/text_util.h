@@ -33,4 +33,22 @@ inline std::wstring Wide(std::string_view value) {
     return result;
 }
 
+// One argument quoted for CreateProcess command lines (CommandLineToArgvW rules).
+inline std::wstring QuoteArgument(std::wstring_view value) {
+    std::wstring quoted = L"\"";
+    std::size_t slashes = 0;
+    for (const auto character : value) {
+        if (character == L'\\') {
+            ++slashes;
+        } else {
+            quoted.append(slashes * (character == L'"' ? 2 : 1), L'\\');
+            slashes = 0;
+            if (character == L'"') quoted += L'\\';
+            quoted += character;
+        }
+    }
+    quoted.append(slashes * 2, L'\\');
+    return quoted + L'"';
+}
+
 }  // namespace lume::text

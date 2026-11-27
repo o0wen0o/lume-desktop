@@ -19,7 +19,6 @@ public:
     MusicBackgroundStorage storage() const { return storage_; }
     MusicBackgroundStorage previousStorage() const { return previousStorage_; }
     const std::string& sourceWallpaperId() const { return sourceWallpaperId_; }
-    const std::string& previousSourceWallpaperId() const { return previousSourceWallpaperId_; }
     std::uint64_t revision() const { return revision_; }
 
 private:
@@ -30,7 +29,6 @@ private:
     MusicBackgroundStorage storage_ = MusicBackgroundStorage::Plain;
     MusicBackgroundStorage previousStorage_ = MusicBackgroundStorage::Plain;
     std::string sourceWallpaperId_;
-    std::string previousSourceWallpaperId_;
     std::uint64_t revision_ = 0;
     bool writable_ = false;
 };

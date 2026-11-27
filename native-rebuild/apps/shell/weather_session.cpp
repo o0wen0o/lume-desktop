@@ -76,11 +76,8 @@ struct WeatherSession::Impl {
             },clock?std::move(clock):weather::Clock{WeatherNow}){}
     ~Impl(){Shutdown();}
     std::wstring State(bool applied=false,bool saved=false)const{
-        const auto material=window.MaterialState();
-        const char* status=material==WidgetMaterialState::Ready?"native-ready":material==WidgetMaterialState::Starting?"native-starting":
-            material==WidgetMaterialState::Detached?"inactive":"transparent-fallback";
-        const char* load=loaded.state==widget::LoadState::Loaded?"loaded":loaded.state==widget::LoadState::Recovered?"recovered":
-            loaded.state==widget::LoadState::Failed?"failed":"fresh";
+        const char* status=platform::windows::MaterialStatusName(window.MaterialState());
+        const char* load=widget::LoadStatusName(loaded.state);
         nlohmann::json value{
             {"version",1},{"type","weather-state"},{"enabled",prefs.window.enabled},{"running",Running()},
             {"locked",prefs.window.locked},{"material",prefs.window.frosted?"frosted-glass":"liquid-glass"},

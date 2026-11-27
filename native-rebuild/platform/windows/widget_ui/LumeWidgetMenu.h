@@ -41,7 +41,6 @@ public:
 	// Compact text-only layout for short menus such as the application tray.
 	static UINT ShowItems(HWND owner, POINT position, const std::vector<Action>& items, bool compact = false,
 		Scope scope = Scope::Desktop);
-	static UINT ShowScreenshotPin(HWND owner, POINT position);
 	// Audio spectrum: 30 + style index, IDM_LUME_WIDGET_SIZE_FIRST.. for 50..300%,
 	// shared position commands, then 11 settings, 12 lock, 10 reset, 1 close.
 	static UINT ShowSpectrum(HWND owner, POINT position, int style, int scalePercent, bool locked, int x, int y);

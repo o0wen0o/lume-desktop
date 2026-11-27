@@ -74,16 +74,6 @@ endif()
 lume_enable_native_warnings(lume-music-preferences-test)
 add_test(NAME lume-music-preferences-test COMMAND lume-music-preferences-test)
 
-add_executable(lume-music-cache-test music_cache_test.cpp)
-target_link_libraries(lume-music-cache-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-music-cache-test)
-add_test(NAME lume-music-cache-test COMMAND lume-music-cache-test)
-
-add_executable(lume-music-provider-test music_provider_test.cpp)
-target_link_libraries(lume-music-provider-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-music-provider-test)
-add_test(NAME lume-music-provider-test COMMAND lume-music-provider-test)
-
 foreach(probe IN ITEMS account http credentials netease_account qq_account kugou_account)
   if(probe STREQUAL "account")
     set(music_auth_test "music_provider_account_test.cpp")
@@ -197,7 +187,7 @@ endforeach()
 # Package verification runs these probes without development runtime DLLs.
 if(MINGW)
   foreach(probe IN ITEMS
-      lume-music-model-test lume-music-cache-test lume-music-provider-test
+      lume-music-model-test
       lume-music-local-files-test lume-music-host-protocol-test lume-music-host-runtime-test
       lume-music-audio-engine-test lume-music-host-client-test lume-music-host-integration-test
       lume-music-session-test lume-music-lyrics-test)
@@ -208,10 +198,6 @@ add_executable(lume-wallpaper-preferences-test wallpaper_preferences_test.cpp)
 target_link_libraries(lume-wallpaper-preferences-test PRIVATE lume-core)
 lume_enable_native_warnings(lume-wallpaper-preferences-test)
 add_test(NAME lume-wallpaper-preferences-test COMMAND lume-wallpaper-preferences-test)
-add_executable(lume-wallpaper-favorites-test wallpaper_favorites_test.cpp)
-target_link_libraries(lume-wallpaper-favorites-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-wallpaper-favorites-test)
-add_test(NAME lume-wallpaper-favorites-test COMMAND lume-wallpaper-favorites-test)
 add_executable(lume-wallpaper-media-server-test wallpaper_media_server_test.cpp)
 target_link_libraries(lume-wallpaper-media-server-test PRIVATE lume-platform-windows ws2_32)
 target_compile_definitions(lume-wallpaper-media-server-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -650,15 +636,6 @@ target_link_libraries(lume-native-smoke PRIVATE lume-music-host-runtime lume-mus
 lume_enable_native_warnings(lume-native-smoke)
 add_test(NAME lume-native-smoke COMMAND lume-native-smoke)
 
-add_executable(lume-service-container-test
-  service_container_test.cpp
-)
-
-target_compile_features(lume-service-container-test PRIVATE cxx_std_17)
-target_link_libraries(lume-service-container-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-service-container-test)
-add_test(NAME lume-service-container-test COMMAND lume-service-container-test)
-
 foreach(todo_test IN ITEMS core repository)
   add_executable(lume-todo-${todo_test}-test todo_${todo_test}_test.cpp)
   target_link_libraries(lume-todo-${todo_test}-test PRIVATE lume-core)
@@ -688,7 +665,7 @@ foreach(item IN ITEMS local_reminder_runtime reminder_presenter)
   add_test(NAME lume-${item}-test COMMAND lume-${item}-test)
   set_tests_properties(lume-${item}-test PROPERTIES TIMEOUT 30 RUN_SERIAL TRUE)
 endforeach()
-foreach(item IN ITEMS editor window session)
+foreach(item IN ITEMS window session)
   add_executable(lume-calendar-todo-${item}-test calendar_todo_${item}_test.cpp)
   target_link_libraries(lume-calendar-todo-${item}-test PRIVATE lume-calendar-session)
   target_compile_definitions(lume-calendar-todo-${item}-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
@@ -707,7 +684,7 @@ set_target_properties(lume-todo-sheet-native-test PROPERTIES RUNTIME_OUTPUT_DIRE
 lume_enable_native_warnings(lume-todo-sheet-native-test)
 add_test(NAME lume-todo-sheet-native-test COMMAND lume-todo-sheet-native-test)
 set_tests_properties(lume-todo-sheet-native-test PROPERTIES TIMEOUT 30 RUN_SERIAL TRUE)
-foreach(item IN ITEMS draft form_layout render)
+foreach(item IN ITEMS form_layout render)
   add_executable(lume-calendar-todo-${item}-test calendar_todo_${item}_test.cpp)
   target_link_libraries(lume-calendar-todo-${item}-test PRIVATE lume-native-calendar)
   lume_enable_native_warnings(lume-calendar-todo-${item}-test)
@@ -721,18 +698,6 @@ target_link_libraries(lume-calendar-todo-text-test PRIVATE lume-native-calendar)
 target_compile_definitions(lume-calendar-todo-text-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 lume_enable_native_warnings(lume-calendar-todo-text-test)
 add_test(NAME lume-calendar-todo-text-test COMMAND lume-calendar-todo-text-test)
-add_executable(lume-calendar-todo-material-test calendar_todo_material_test.cpp)
-target_link_libraries(lume-calendar-todo-material-test PRIVATE lume-native-calendar dwmapi)
-target_compile_definitions(lume-calendar-todo-material-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
-set_target_properties(lume-calendar-todo-material-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-if(MINGW)
-  target_link_options(lume-calendar-todo-material-test PRIVATE -static)
-endif()
-lume_enable_native_warnings(lume-calendar-todo-material-test)
-add_dependencies(lume-calendar-todo-material-test lume-material-dll)
-file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/verification/todo-material")
-add_test(NAME lume-calendar-todo-material-test COMMAND lume-calendar-todo-material-test "${CMAKE_BINARY_DIR}/verification/todo-material")
-set_tests_properties(lume-calendar-todo-material-test PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
 add_executable(lume-todo-session-test todo_session_test.cpp)
 target_compile_definitions(lume-todo-session-test PRIVATE TODO_TEST_ARTIFACT_ROOT="${CMAKE_SOURCE_DIR}/../build-artifacts/native-rebuild/verification/calendar-c-session")
 target_link_libraries(lume-todo-session-test PRIVATE lume-calendar-session ole32)
@@ -765,24 +730,6 @@ if(MINGW)
 endif()
 lume_enable_native_warnings(lume-windows-local-time-test)
 add_test(NAME lume-windows-local-time-test COMMAND lume-windows-local-time-test)
-
-add_executable(lume-window-service-test
-  window_service_test.cpp
-)
-
-target_compile_features(lume-window-service-test PRIVATE cxx_std_17)
-target_link_libraries(lume-window-service-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-window-service-test)
-add_test(NAME lume-window-service-test COMMAND lume-window-service-test)
-
-add_executable(lume-glass-service-test
-  glass_service_test.cpp
-)
-
-target_compile_features(lume-glass-service-test PRIVATE cxx_std_17)
-target_link_libraries(lume-glass-service-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-glass-service-test)
-add_test(NAME lume-glass-service-test COMMAND lume-glass-service-test)
 
 add_executable(lume-settings-store-test settings_store_test.cpp)
 target_compile_features(lume-settings-store-test PRIVATE cxx_std_17)
@@ -1088,37 +1035,11 @@ lume_enable_native_warnings(lume-music-background-session-test)
 add_test(NAME lume-music-background-session-test COMMAND lume-music-background-session-test)
 set_tests_properties(lume-music-background-session-test PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
 
-add_executable(lume-message-router-test message_router_test.cpp)
-target_compile_features(lume-message-router-test PRIVATE cxx_std_17)
-target_link_libraries(lume-message-router-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-message-router-test)
-add_test(NAME lume-message-router-test COMMAND lume-message-router-test)
-
-add_executable(lume-webview-host-test webview_host_test.cpp)
-target_compile_features(lume-webview-host-test PRIVATE cxx_std_17)
-target_link_libraries(lume-webview-host-test PRIVATE lume-core lume-platform-windows)
-lume_enable_native_warnings(lume-webview-host-test)
-add_test(NAME lume-webview-host-test COMMAND lume-webview-host-test)
-
-add_executable(lume-wallpaper-service-test wallpaper_service_test.cpp)
-target_compile_features(lume-wallpaper-service-test PRIVATE cxx_std_17)
-target_link_libraries(lume-wallpaper-service-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-wallpaper-service-test)
-add_test(NAME lume-wallpaper-service-test COMMAND lume-wallpaper-service-test)
-
 add_executable(lume-mpv-process-controller-test mpv_process_controller_test.cpp)
 target_compile_features(lume-mpv-process-controller-test PRIVATE cxx_std_17)
 target_link_libraries(lume-mpv-process-controller-test PRIVATE lume-core lume-platform-windows)
 lume_enable_native_warnings(lume-mpv-process-controller-test)
 add_test(NAME lume-mpv-process-controller-test COMMAND lume-mpv-process-controller-test)
-
-add_executable(lume-home-screen-model-test
-  home_screen_model_test.cpp
-)
-target_compile_features(lume-home-screen-model-test PRIVATE cxx_std_17)
-target_link_libraries(lume-home-screen-model-test PRIVATE lume-core)
-lume_enable_native_warnings(lume-home-screen-model-test)
-add_test(NAME lume-home-screen-model-test COMMAND lume-home-screen-model-test)
 
 add_executable(lume-json-settings-codec-test
   json_settings_codec_test.cpp
@@ -1127,12 +1048,6 @@ target_compile_features(lume-json-settings-codec-test PRIVATE cxx_std_17)
 target_link_libraries(lume-json-settings-codec-test PRIVATE lume-core)
 lume_enable_native_warnings(lume-json-settings-codec-test)
 add_test(NAME lume-json-settings-codec-test COMMAND lume-json-settings-codec-test)
-
-add_executable(lume-native-home-window-test native_home_window_test.cpp)
-target_compile_definitions(lume-native-home-window-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-native-home-window-test PRIVATE lume-platform-windows lume-core)
-lume_enable_native_warnings(lume-native-home-window-test)
-add_test(NAME lume-native-home-window-test COMMAND lume-native-home-window-test)
 
 add_executable(lume-local-settings-file-store-test local_settings_file_store_test.cpp)
 target_compile_definitions(lume-local-settings-file-store-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

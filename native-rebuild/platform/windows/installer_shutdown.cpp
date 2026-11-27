@@ -1,4 +1,5 @@
 #include "platform/windows/installer_shutdown.h"
+#include "platform/windows/text_util.h"
 #include "platform/windows/lume_window_ids.h"
 #include <tlhelp32.h>
 #include <algorithm>
@@ -32,22 +33,7 @@ bool Same(std::wstring_view left, std::wstring_view right) {
     return CompareStringOrdinal(left.data(), static_cast<int>(left.size()),
         right.data(), static_cast<int>(right.size()), TRUE) == CSTR_EQUAL;
 }
-std::wstring QuoteArgument(const std::wstring& value) {
-    std::wstring quoted = L"\"";
-    std::size_t slashes = 0;
-    for (const auto character : value) {
-        if (character == L'\\') {
-            ++slashes;
-        } else {
-            quoted.append(slashes * (character == L'"' ? 2 : 1), L'\\');
-            slashes = 0;
-            if (character == L'"') quoted += L'\\';
-            quoted += character;
-        }
-    }
-    quoted.append(slashes * 2, L'\\');
-    return quoted + L'"';
-}
+using lume::text::QuoteArgument;
 std::wstring Canonical(const fs::path& path) {
     Handle file(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
         FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,

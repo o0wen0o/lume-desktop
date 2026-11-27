@@ -1,9 +1,8 @@
 import {escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {solidMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 import {todoBoardMarkup} from './todo-board.js';
 
-const materials=()=>[['solid',t('普通','Standard')],['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]];
 export function todayTodoStatus(state) {
   if(state.todayTodoStatus==='saving')return '';
   if(state.todayTodoStatus==='loading')return t('正在读取设置...','Loading settings...');

@@ -248,7 +248,12 @@ struct MusicSession::Impl {
     void SetQueue(std::vector<music::Track> queue) {
         std::lock_guard lock(mutex);
         if (closed) return;
-        tracks.Replace(std::move(queue));
+        ReplaceQueueLocked(std::move(queue), false);
+    }
+
+    // Replaces the whole queue and restarts playback, lyrics and errors from it.
+    void ReplaceQueueLocked(std::vector<music::Track> queue, bool imported) {
+        tracks.Replace(std::move(queue), imported);
         model.ReplaceQueue(tracks.Tracks());
         QueuePlaybackLocked(true);
         CancelLyricsLocked();
@@ -339,13 +344,7 @@ struct MusicSession::Impl {
             MarkPendingLocked();
             return;
         }
-        tracks.Replace(result.tracks, true);
-        model.ReplaceQueue(tracks.Tracks());
-        QueuePlaybackLocked(true);
-        CancelLyricsLocked();
-        PublishEmptyLyricsLocked();
-        error.clear();
-        MarkPendingLocked();
+        ReplaceQueueLocked(result.tracks, true);
     }
 
     std::wstring State() const {

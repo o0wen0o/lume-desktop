@@ -33,19 +33,23 @@ PageCommand ParsePageCommand(std::wstring_view message) noexcept {
     if (message.empty() || message.size() > longestMessage.size()) {
         return PageCommand::Invalid;
     }
-    struct NumericCommand { std::wstring_view prefix; int minimum,maximum; PageCommand first; };
+    // valid: an extra check beyond the range, for values with holes in them.
+    struct NumericCommand { std::wstring_view prefix; int minimum,maximum; PageCommand first; bool(*valid)(int)=nullptr; };
     constexpr NumericCommand numericCommands[] {
         {L"v1|dynamicIsland|leftWidget|",0,30,PageCommand::IslandLeftWidgetFirst},
         {L"v1|dynamicIsland|rightWidget|",0,30,PageCommand::IslandRightWidgetFirst},
         {L"v1|dock|screen|",0,64,PageCommand::DockScreenFirst},
         {L"v1|dynamicIsland|screen|",0,64,PageCommand::IslandScreenFirst},
         {L"v1|dynamicIsland|hoverDelayMs|",100,1000,PageCommand::IslandHoverDelayFirst},
-        {L"v1|dynamicIsland|expandedLayout|",0,dynamic_island::ExpandedLayoutMaximum,PageCommand::IslandExpandedLayoutFirst},
+        {L"v1|dynamicIsland|expandedLayout|",0,dynamic_island::ExpandedLayoutMaximum,PageCommand::IslandExpandedLayoutFirst,
+            [](int value){std::vector<dynamic_island::ExpandedWidget> layout;
+                return dynamic_island::DecodeExpandedLayout(static_cast<unsigned>(value),layout);}},
         {L"v1|dynamicIsland|countdownDate|",0,2932896,PageCommand::IslandCountdownDateFirst},
         {L"v1|minimize|durationMs|",50,2000,PageCommand::MinimizeDurationFirst},
         {L"v1|minimize|unhideDurationMs|",0,5000,PageCommand::MinimizeUnhideDurationFirst},
-        {L"v1|radial|shortcut|",1,4095,PageCommand::RadialShortcutFirst},
-        {L"v1|dock|summonShortcut|",0,4095,PageCommand::DockSummonShortcutFirst},
+        {L"v1|radial|shortcut|",1,4095,PageCommand::RadialShortcutFirst,[](int value){return ValidRadialShortcut(value);}},
+        {L"v1|dock|summonShortcut|",0,4095,PageCommand::DockSummonShortcutFirst,
+            [](int value){return dock::ValidSummonShortcut(static_cast<unsigned>(value));}},
         {L"v1|dock|iconScale|",50,120,PageCommand::DockIconScaleFirst},
         {L"v1|organizer|iconScale|",50,120,PageCommand::OrganizerIconScaleFirst},
         {L"v1|dock|position|",0,100,PageCommand::DockPositionFirst},
@@ -64,6 +68,7 @@ PageCommand ParsePageCommand(std::wstring_view message) noexcept {
         {L"v1|spectrum|blocks|barGap|",0,12,PageCommand::SpectrumBarGapFirst},
         {L"v1|spectrum|waves|barWidth|",2,24,PageCommand::SpectrumWavesBarWidthFirst},
         {L"v1|spectrum|waves|barGap|",0,12,PageCommand::SpectrumWavesBarGapFirst},
+        {L"v1|icons|delay|",3,60,PageCommand::IconsDelayFirst},
     };
     for(const auto& command:numericCommands) {
         if(message.substr(0,command.prefix.size())!=command.prefix)continue;
@@ -74,28 +79,9 @@ PageCommand ParsePageCommand(std::wstring_view message) noexcept {
             if(ch<L'0'||ch>L'9')return PageCommand::Invalid;
             value=value*10+ch-L'0';
         }
-        if(value<command.minimum||value>command.maximum)return PageCommand::Invalid;
-        if(command.first==PageCommand::RadialShortcutFirst&&!ValidRadialShortcut(value))return PageCommand::Invalid;
-        if(command.first==PageCommand::DockSummonShortcutFirst&&!dock::ValidSummonShortcut(static_cast<unsigned>(value)))return PageCommand::Invalid;
-        if(command.first==PageCommand::IslandExpandedLayoutFirst){
-            std::vector<dynamic_island::ExpandedWidget> layout;
-            if(!dynamic_island::DecodeExpandedLayout(static_cast<unsigned>(value),layout))return PageCommand::Invalid;
-        }
+        if(value<command.minimum||value>command.maximum||(command.valid&&!command.valid(value)))return PageCommand::Invalid;
         return static_cast<PageCommand>(static_cast<int>(command.first)+value-command.minimum);
     }
-    constexpr std::wstring_view delayPrefix = L"v1|icons|delay|";
-    if (message.substr(0, delayPrefix.size()) == delayPrefix) {
-        const auto number = message.substr(delayPrefix.size());
-        if (number.empty() || number.size() > 2 || number.front() == L'0') return PageCommand::Invalid;
-        int delay = 0;
-        for (const auto ch : number) {
-            if (ch < L'0' || ch > L'9') return PageCommand::Invalid;
-            delay = delay * 10 + (ch - L'0');
-        }
-        if (delay < 3 || delay > 60) return PageCommand::Invalid;
-        return static_cast<PageCommand>(static_cast<int>(PageCommand::IconsDelayFirst) + delay - 3);
-    }
-
     struct Entry {
         std::wstring_view message;
         PageCommand command;

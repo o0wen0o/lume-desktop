@@ -100,23 +100,7 @@ bool SamePath(const std::string& left, const std::string& right) {
     return CompareStringOrdinal(ap.c_str(), -1, bp.c_str(), -1, TRUE) == CSTR_EQUAL;
 }
 
-std::wstring QuoteArgument(const std::wstring& value) {
-    std::wstring quoted = L"\"";
-    std::size_t slashes = 0;
-    for (const auto character : value) {
-        if (character == L'\\') {
-            ++slashes;
-        } else {
-            quoted.append(slashes * (character == L'"' ? 2 : 1), L'\\');
-            slashes = 0;
-            if (character == L'"') quoted += L'\\';
-            quoted += character;
-        }
-    }
-    quoted.append(slashes * 2, L'\\');
-    quoted += L'"';
-    return quoted;
-}
+using lume::text::QuoteArgument;
 
 void PumpHostMessages(HWND host) {
     if (!OwnedWindow(host)) return;

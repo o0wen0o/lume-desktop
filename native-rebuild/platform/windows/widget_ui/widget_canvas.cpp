@@ -152,7 +152,8 @@ bool WidgetCanvas::Finish(WidgetBitmap& out){
         [](const auto& image){return !image.used;}),s.preparedImages.end());
     s.frameImages.erase(std::remove_if(s.frameImages.begin(),s.frameImages.end(),
         [](const auto& image){return !image.used;}),s.frameImages.end());
-    out.width=s.width;out.height=s.height;out.pixels.assign(static_cast<std::size_t>(s.width)*s.height,0);
+    out.width=s.width;out.height=s.height;out.pixels.resize(static_cast<std::size_t>(s.width)*s.height);
+    // CopyPixels writes every pixel: whole-bitmap rect, tight w*4 stride, w*h*4 bytes.
     return SUCCEEDED(s.bitmap->CopyPixels(nullptr,s.width*4,static_cast<UINT>(out.pixels.size()*4),reinterpret_cast<BYTE*>(out.pixels.data())));
 }
 void WidgetCanvas::Text(const std::wstring& text,WidgetRect r,float size,std::uint32_t rgb,float alpha,bool semibold,WidgetTextAlign align){
