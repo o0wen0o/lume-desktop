@@ -22,7 +22,7 @@
     { "name": "windows-release", "configurePreset": "windows-release" }
   ],
   "testPresets": [
-    { "name": "windows-debug", "configurePreset": "windows-debug", "output": { "outputOnFailure": true } },
-    { "name": "windows-release", "configurePreset": "windows-release", "output": { "outputOnFailure": true } }
+    { "name": "windows-debug", "configurePreset": "windows-debug", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } },
+    { "name": "windows-release", "configurePreset": "windows-release", "output": { "outputOnFailure": true }, "execution": { "jobs": 8 } }
   ]
 }

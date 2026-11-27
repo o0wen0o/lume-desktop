@@ -20,7 +20,9 @@ Output lands in `build-artifacts/native-rebuild/<config>/`, outside `native-rebu
 
 UI tests run from `native-rebuild/ui/`: `node --test tests/<name>.test.js`. DOM tests skip silently unless `LUME_JSDOM_PATH` points at jsdom's `lib/api.js`; `..\tests\scripts\test-ui.ps1 [-Install] [-Filter <glob>]` sets it and installs jsdom into `build-artifacts/ui-test-deps`. `*-browser.test.js` run only with `LUME_UI_BROWSER_TESTS=1` and drive real Edge through Playwright.
 
-Many ctest tests need a real desktop (windows, GPU, Edge) and fail or skip in a headless shell; `RUN_SERIAL` tests take over real windows.
+Many ctest tests need a real desktop (windows, GPU, Edge) and fail or skip in a headless shell; `RUN_SERIAL` tests take over real windows. The test presets run 8 jobs; `RUN_SERIAL` tests still run alone.
+
+To rerun only what a build changed, run `node tests/scripts/test-changed.mjs [--build] [-- <ctest args>]` from `native-rebuild/` instead of the whole suite. It skips each test whose fingerprint (ctest definition, test exe, file arguments, runtime build outputs reachable in the Ninja graph) matches the one recorded at its last pass; `--list` and `--explain <test>` show why a test runs, `--full` runs everything. Its first run in a build tree runs everything.
 
 To deploy to the local install (`D:\lume`), follow `LOCAL-DEPLOY.md` (machine-local, git-excluded). For installer packaging, follow `BUILDING.md` §4; it requires a clean git tree.
 
@@ -73,7 +75,7 @@ Hard guardrail: write no code that cracks accounts, unlocks membership, bypasses
 
 ### Tests
 
-Register a new C++ test with `add_executable` + `add_test` (plus `TIMEOUT` and `LABELS`) in `tests/unit/CMakeLists.txt` or the matching `tests/unit/*_tests.cmake`. `lume_acceptance_probe_targets` in the top-level `CMakeLists.txt` lists test targets that packaging resolves by exact path; renaming or removing one of them requires updating that list.
+Register a new C++ test with `add_executable` + `add_test` (plus `TIMEOUT` and `LABELS`) in `tests/unit/CMakeLists.txt` or the matching `tests/unit/*_tests.cmake`. Declare every build output the test uses at runtime (staged UI, `LumeGlass.dll`, helper exes) with `add_dependencies`, and label a test that reads the source tree at runtime `source-scan`; otherwise `test-changed.mjs` skips it when only those inputs change. `lume_acceptance_probe_targets` in the top-level `CMakeLists.txt` lists test targets that packaging resolves by exact path; renaming or removing one of them requires updating that list.
 
 ## Third-party code
 

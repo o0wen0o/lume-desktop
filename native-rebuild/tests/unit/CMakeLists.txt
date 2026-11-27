@@ -1439,6 +1439,8 @@ add_executable(lume-private-messages-test private_messages_test.cpp)
 target_compile_definitions(lume-private-messages-test PRIVATE LUME_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 lume_enable_native_warnings(lume-private-messages-test)
 add_test(NAME lume-private-messages-test COMMAND lume-private-messages-test)
+# Reads the source tree at runtime, so tests/scripts/test-changed.mjs always runs it.
+set_tests_properties(lume-private-messages-test PROPERTIES LABELS "source-scan")
 
 add_executable(lume-music-melody-analysis-test music_melody_analysis_test.cpp)
 target_link_libraries(lume-music-melody-analysis-test PRIVATE lume-core)

@@ -1050,10 +1050,16 @@ struct MpvProcessController::Impl {
         startup.dwFlags = STARTF_USESHOWWINDOW;
         startup.wShowWindow = SW_HIDE;
         PROCESS_INFORMATION process{};
-        if (!CreateProcessW(program.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
-                            CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
-                            nullptr, program.parent_path().c_str(), &startup, &process))
-            return Fail("MPV_PROCESS_START_FAILED");
+        // A configured path that is not a Win32 image makes CreateProcessW raise
+        // a modal "Unsupported 16-Bit Application" box that blocks this thread
+        // until someone dismisses it; fail the launch without the box instead.
+        DWORD errorMode = 0;
+        const bool quietErrors = SetThreadErrorMode(SEM_FAILCRITICALERRORS, &errorMode) != FALSE;
+        const BOOL created = CreateProcessW(program.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
+                                            CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+                                            nullptr, program.parent_path().c_str(), &startup, &process);
+        if (quietErrors) SetThreadErrorMode(errorMode, nullptr);
+        if (!created) return Fail("MPV_PROCESS_START_FAILED");
         player.process.Reset(process.hProcess);
         player.processId = process.dwProcessId;
         Handle thread(process.hThread);
