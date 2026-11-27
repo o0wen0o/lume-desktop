@@ -539,8 +539,21 @@ struct PlaybackFixture {
         },5000),"restored playback reaches the actor-owned IPC stub");
     }
     Json Player()const {
-        std::ifstream source(fs::path(media.wstring()+L".state.json"));
-        return Json::parse(source,nullptr,false);
+        // The stub replaces this file with MoveFileExW after every IPC command, and
+        // session background commands can land at any time. Windows can briefly refuse
+        // the open during that replace (or while antivirus scans it), so retry an
+        // existing but unreadable file instead of indexing a discarded value.
+        const auto path=fs::path(media.wstring()+L".state.json");
+        Json state;
+        for(int attempt=0;attempt<40;++attempt) {
+            std::ifstream source(path);
+            state=Json::parse(source,nullptr,false);
+            if(state.is_object())return state;
+            std::error_code ignored;
+            if(!fs::exists(path,ignored))return state;
+            Sleep(5);
+        }
+        return state;
     }
     bool Filtered()const {
         const auto state=Player();
