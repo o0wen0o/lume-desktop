@@ -1,0 +1,199 @@
+/* Lume shared controls: the one switch, slider, button, icon button, menu and
+   dialog panel every non-music page uses. Load it right after tokens.css,
+   before feature stylesheets, so a feature can still adjust a control for its
+   context (card artwork, a muted control-center row) or position a popup.
+
+   State comes only from the element itself: aria-checked on a button, :checked
+   on a checkbox. Pages must not add a separate class to show the state. */
+
+/* Switch: <button role="switch" aria-checked> or <input type="checkbox"
+   role="switch">. The knob is ::after, so the markup needs no child element. */
+.lume-switch {
+  --switch-width: 40px;
+  --switch-height: 22px;
+  --switch-knob: 18px;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--switch-width);
+  min-width: var(--switch-width);
+  height: var(--switch-height);
+  min-height: var(--switch-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lume-radius-pill);
+  appearance: none;
+  background: rgb(255 255 255 / .22);
+  cursor: pointer;
+  transition: background-color 180ms var(--lume-ease);
+}
+.lume-switch::after {
+  content: "";
+  position: absolute;
+  top: calc((var(--switch-height) - var(--switch-knob)) / 2);
+  left: calc((var(--switch-height) - var(--switch-knob)) / 2);
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+  transition: transform 180ms var(--lume-ease), background-color 180ms var(--lume-ease);
+}
+.lume-switch:is([aria-checked="true"], :checked) { background: var(--lume-accent); }
+/* The knob travels the width minus the height: both insets equal (height - knob) / 2. */
+.lume-switch:is([aria-checked="true"], :checked)::after {
+  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+}
+.lume-switch--sm { --switch-width: 32px; --switch-height: 18px; --switch-knob: 14px; }
+.lume-switch:disabled { cursor: default; opacity: .5; }
+.lume-switch:focus-visible { outline: 2px solid var(--lume-focus-ring); outline-offset: 2px; }
+
+/* Slider: <input type="range" class="lume-range">. WebKit draws no fill, so the
+   page keeps --range-progress (0% to 100%) in step with the value. A context
+   may recolor the fill and thumb through --range-fill. */
+.lume-range {
+  --range-progress: 50%;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.lume-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--range-fill, var(--lume-accent)) 0 var(--range-progress), rgb(255 255 255 / .18) var(--range-progress) 100%);
+}
+.lume-range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  appearance: none;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--range-fill, var(--lume-accent));
+  box-shadow: 0 1px 4px rgb(0 0 0 / .5);
+  transition: transform 120ms var(--lume-ease);
+}
+.lume-range:active:not(:disabled)::-webkit-slider-thumb { transform: scale(1.12); }
+.lume-range:focus { outline: none; }
+.lume-range:focus-visible { outline: 2px solid var(--lume-focus-ring); outline-offset: 4px; }
+.lume-range:disabled { cursor: default; opacity: .45; }
+
+/* Button: <button class="lume-button"> for text actions. --primary marks the
+   main action of a group, --danger a destructive one, --lg a page-level one. */
+.lume-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: var(--lume-radius-md);
+  background: rgb(255 255 255 / .1);
+  color: var(--lume-text);
+  font: inherit;
+  font-size: var(--lume-text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 140ms var(--lume-ease), transform 140ms var(--lume-ease);
+}
+.lume-button:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(255 255 255 / .16); }
+.lume-button:active:not(:disabled, [aria-disabled="true"]) { transform: scale(.98); }
+.lume-button:is(:disabled, [aria-disabled="true"]) { cursor: default; opacity: .45; }
+.lume-button:focus-visible { outline: 2px solid var(--lume-focus-ring); outline-offset: 2px; }
+.lume-button--primary { background: var(--lume-accent); color: #fff; }
+.lume-button--primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--lume-accent-strong); }
+.lume-button--danger { color: var(--lume-danger-text); }
+.lume-button--danger:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(var(--lume-danger-rgb) / .16); }
+.lume-button--lg { min-height: 40px; padding: 8px 18px; font-size: var(--lume-text-base); }
+
+/* Icon button: a square <button class="lume-icon-button"> holding one icon.
+   Sizes: --sm 28px, default 32px, --lg 44px. aria-pressed marks a toggle. */
+.lume-icon-button {
+  --icon-button-size: 32px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--lume-radius-md);
+  background: transparent;
+  color: var(--lume-text-muted);
+  cursor: pointer;
+  transition: background-color 140ms var(--lume-ease), color 140ms var(--lume-ease);
+}
+.lume-icon-button:hover:not(:disabled, [aria-disabled="true"]) { background: rgb(255 255 255 / .08); color: var(--lume-text); }
+.lume-icon-button[aria-pressed="true"] { background: rgb(var(--lume-accent-rgb) / .2); color: var(--lume-accent-text); }
+.lume-icon-button:is(:disabled, [aria-disabled="true"]) { cursor: default; }
+.lume-icon-button:is(:disabled, [aria-disabled="true"]) > * { opacity: .38; }
+.lume-icon-button:focus-visible { outline: 2px solid var(--lume-focus-ring); outline-offset: 2px; }
+.lume-icon-button--sm { --icon-button-size: 28px; }
+.lume-icon-button--lg { --icon-button-size: 44px; border-radius: var(--lume-radius-lg); }
+
+/* Menu: the popup list of a select, picker or account menu. The page positions
+   and opens it; this styles the surface and its rows. A row is selected
+   through aria-selected or aria-checked. */
+.lume-menu {
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid var(--lume-line-strong);
+  border-radius: var(--lume-radius-lg);
+  background: var(--lume-surface-2);
+  color: var(--lume-text);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .4);
+  font-family: var(--lume-font-sans);
+  font-size: var(--lume-text-md);
+  line-height: 1.4;
+}
+.lume-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--lume-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 110ms ease-out, color 110ms ease-out;
+}
+/* :where keeps hover below the selected row, which stays accent while hovered. */
+.lume-menu__item:where(:hover, :focus-visible):where(:not(:disabled)) { background: var(--lume-surface-3); outline: none; }
+.lume-menu__item:focus-visible { box-shadow: inset 0 0 0 1px var(--lume-accent); }
+.lume-menu__item:is([aria-selected="true"], [aria-checked="true"]) { background: var(--lume-accent); color: #fff; font-weight: 600; }
+.lume-menu__item:disabled { cursor: default; opacity: .4; }
+
+/* Dialog: the panel of a modal. Its backdrop (a <dialog>'s ::backdrop or the
+   page's own scrim element) uses --lume-scrim. */
+.lume-dialog {
+  box-sizing: border-box;
+  border: 1px solid var(--lume-line);
+  border-radius: var(--lume-radius-3xl);
+  background: var(--lume-surface-1);
+  color: var(--lume-text);
+  box-shadow: 0 30px 80px rgb(0 0 0 / .6);
+  font-family: var(--lume-font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lume-switch, .lume-switch::after, .lume-range::-webkit-slider-thumb,
+  .lume-button, .lume-icon-button, .lume-menu__item { transition: none; }
+  .lume-button:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
+}

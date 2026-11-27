@@ -1,15 +1,15 @@
-import {escapeHTML as h} from './dom.js';
+import {escapeHTML as h,syncRangeProgress} from './dom.js';
 
 const integer=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
 export function settingsRange(id,label,value,min,max,unit,disabled,scope,key){
   const current=integer(value,min,max)?value:Math.min(max,Math.max(min,100));
   const marker=scope==='dock'?`data-dock-range="${id}"`:scope==='organizer'?'data-organizer-range':'';
-  return `<div class="setting-range" data-setting-range="${id}"><div class="setting-range-head"><label for="${id}">${h(label)}</label><output id="${id}-value" for="${id} ${id}-number">${current}${h(unit)}</output></div><div class="setting-range-controls"><input id="${id}" type="range" ${marker} data-setting-slider data-numeric-scope="${scope}" data-numeric-key="${key}" data-range-unit="${h(unit)}" data-confirmed="${current}" min="${min}" max="${max}" step="1" value="${current}" aria-label="${h(label)}" aria-valuetext="${current}${h(unit)}" style="--range-progress:${(current-min)/(max-min)*100}%" ${disabled?'disabled':''}><div class="setting-range-entry"><input class="setting-number" id="${id}-number" type="number" data-setting-number="${id}" min="${min}" max="${max}" step="1" value="${current}" aria-label="${h(label)}${h(unit)}" ${disabled?'disabled':''}><span aria-hidden="true">${h(unit.trim())}</span></div></div><div class="setting-range-scale" aria-hidden="true"><span>${min}${h(unit)}</span><span>${max}${h(unit)}</span></div></div>`;
+  return `<div class="setting-range" data-setting-range="${id}"><div class="setting-range-head"><label for="${id}">${h(label)}</label><output id="${id}-value" for="${id} ${id}-number">${current}${h(unit)}</output></div><div class="setting-range-controls"><input id="${id}" type="range" class="lume-range" ${marker} data-setting-slider data-numeric-scope="${scope}" data-numeric-key="${key}" data-range-unit="${h(unit)}" data-confirmed="${current}" min="${min}" max="${max}" step="1" value="${current}" aria-label="${h(label)}" aria-valuetext="${current}${h(unit)}" style="--range-progress:${(current-min)/(max-min)*100}%" ${disabled?'disabled':''}><div class="setting-range-entry"><input class="setting-number" id="${id}-number" type="number" data-setting-number="${id}" min="${min}" max="${max}" step="1" value="${current}" aria-label="${h(label)}${h(unit)}" ${disabled?'disabled':''}><span aria-hidden="true">${h(unit.trim())}</span></div></div><div class="setting-range-scale" aria-hidden="true"><span>${min}${h(unit)}</span><span>${max}${h(unit)}</span></div></div>`;
 }
 function preview(slider,value,includeNumber=true){
   const group=slider.closest('[data-setting-range]'),unit=slider.dataset.rangeUnit||'';
   slider.value=String(value);slider.setAttribute('aria-valuetext',`${value}${unit}`);
-  slider.style.setProperty('--range-progress',`${(value-Number(slider.min))/(Number(slider.max)-Number(slider.min))*100}%`);
+  syncRangeProgress(slider);
   const output=group.querySelector('output');if(output)output.textContent=`${value}${unit}`;
   const number=group.querySelector('[data-setting-number]');if(number&&includeNumber)number.value=String(value);
 }

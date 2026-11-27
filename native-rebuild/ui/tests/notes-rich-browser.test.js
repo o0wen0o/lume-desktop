@@ -152,7 +152,7 @@ test("便签所见即所得编辑、格式工具与保存回归", { skip: !enabl
       assert.equal(await f.page.locator(".NotesSidebar").isVisible(), false);
       assert.equal(await f.page.locator("[data-notes-window-close]").count(), 0, "compact note closes through the native context menu only");
       assert.equal(await f.page.locator("[data-notes-root]").evaluate((element) => getComputedStyle(element).backgroundColor),
-        "rgb(41, 45, 53)", "the note stays opaque until the native material is ready");
+        "rgb(37, 40, 46)", "the note stays opaque (--lume-surface-2) until the native material is ready");
       const scroller = await f.page.locator("[data-notes-rich]").evaluate((element) => ({
         width: getComputedStyle(element).scrollbarWidth,
         gutter: getComputedStyle(element).scrollbarGutter,

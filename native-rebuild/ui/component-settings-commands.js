@@ -1,3 +1,4 @@
+import {syncRangeProgress} from './dom.js';
 import {t} from './localization.js';
 
 const selects={
@@ -8,8 +9,21 @@ const selects={
   'weather-material':['weather','material'],
   'organizer-material':['organizer','material'],'minimize-engine':['minimize','engine'],
   'taskbar-hide-behavior':['taskbar','hideBehavior'],'radial-material':['radial','material'],
-  'dock-material':['dock','material'],'dynamicIsland-size':['dynamicIsland','size'],
+  'dynamicIsland-size':['dynamicIsland','size'],
   'dynamicIsland-material':['dynamicIsland','material'],
+};
+// Dock dropdowns: [protocol key, option value to wire value (undefined when
+// invalid), current confirmed value]. Re-picking the current value sends nothing.
+const dockChoices={
+  'dock-edge':['edge',value=>['top','bottom','left','right'].includes(value)?value:undefined,dock=>dock.edge??'bottom'],
+  'dock-position-mode':['positionMode',value=>['center','left','right'].includes(value)?value:undefined,dock=>dock.positionMode??'center'],
+  'dock-material':['material',value=>value,dock=>dock.material],
+  'dock-screen':['screen',(value,dock)=>{
+    const screen=Number(value);
+    return Number.isInteger(screen)&&screen>=0&&screen<=(dock.screenCount??1)?screen:undefined;
+  },dock=>dock.screen??1],
+  'dock-running-style':['runningPreview',(value,dock)=>dock.showRunning!==false&&['icon','preview'].includes(value)?value==='preview':undefined,
+    dock=>dock.runningPreview??false],
 };
 const dockRanges={
   'dock-icon-scale':'iconScale','dock-position':'position',
@@ -38,6 +52,11 @@ const resets=new Map(['calendar','performance','spectrum','todayTodo','almanac',
 export function createComponentSettingsCommands({getState,request,send,showNotice}) {
   return {
     select(id,value) {
+      if(Object.hasOwn(dockChoices,id)){
+        const [key,toValue,current]=dockChoices[id],dock=getState().dock,next=toValue(value,dock);
+        if(next!==undefined&&next!==current(dock))request('dock',key,next);
+        return true;
+      }
       if(Object.hasOwn(selects,id)){request(...selects[id],value);return true;}
       if(Object.hasOwn(dockRanges,id)){request('dock',dockRanges[id],Number(value));return true;}
       if(id==='dynamicIsland-layer') {
@@ -77,9 +96,7 @@ export function createComponentSettingsCommands({getState,request,send,showNotic
         const unit=range.dataset.rangeUnit||'';
         if(output)output.textContent=`${value}${unit}`;
         range.setAttribute('aria-valuetext',`${value}${unit}`);
-        const min=Number(range.min),max=Number(range.max);
-        if(Number.isFinite(min)&&Number.isFinite(max)&&max>min)
-          range.style.setProperty('--range-progress',`${((value-min)/(max-min))*100}%`);
+        syncRangeProgress(range);
       }
       return true;
     },

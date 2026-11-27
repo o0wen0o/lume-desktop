@@ -224,7 +224,7 @@ function makeFixture(fixture, PNG) {
 
 function html(side, fixture) {
   const styles = side === 'historical' ? '<link rel="stylesheet" href="/historical.css">' :
-    '<link rel="stylesheet" href="/reference.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/music.css">';
+    '<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/reference.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/music.css">';
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>Music home parity</title>${styles}
 <style>
 html {font-size:16px; color-scheme:dark; --font-sans:${fixture.fontFamily};}
@@ -430,7 +430,7 @@ test('T02/T03 historical home JSX and current musicPage share controlled scene e
       ['/historical.css',{bytes:historicalCss,type:'text/css'}],
       ['/current-entry.js',{bytes:currentEntry,type:'text/javascript'}]]);
     for(const file of ['music.js','music-view.js','music-collections.js','music-settings.js','music-preferences.js','music-preference-values.js','music-player-panel.js','music-background-view.js','music-background/reference/background.js','music-effects.js','music-cover-actions.js',
-      'music-icons.js','music-visualizer.js','music.css','reference.css','app.css','assets/music/forest.webp',
+      'music-icons.js','music-visualizer.js','music.css','tokens.css','reference.css','app.css','assets/music/forest.webp',
       'music-provider-account.js','music-provider-account.css','music-playlist-selection.js','music-playlist-selection.css','music-wallpaper-gallery.js','music-wallpaper-gallery.css',
       'music-online.js','settings-frame.js','dom.js','localization.js',
       'music-background.js','music-font-picker.js','music-font-assets.js']) {

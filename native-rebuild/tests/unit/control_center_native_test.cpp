@@ -124,7 +124,7 @@ int main(int argc,char** argv){
             {"airplane",{{"available",true},{"on",false}}},{"audio",{{"available",true},{"volume",volume.load()<0?35:volume.load()},{"muted",muted.load()},{"output",outputs.load()?"speaker-2":"speaker-1"},
                 {"outputs",Json::array({{{"id","speaker-1"},{"name","Speakers"}},{{"id","speaker-2"},{"name","Headphones"}}})}}},
             {"brightness",{{"available",true},{"level",65},{"display","display-1"},{"displays",Json::array({{{"id","display-1"},{"name","Display 1"}}})}}},
-            {"battery",{{"available",false}}},{"tray",true},{"accent","#5b7bea"},
+            {"battery",{{"available",false}}},{"tray",true},
             {"networks",Json::array({{{"ssid","Native test network"},{"signal",80},{"secured",true},{"known",false},{"connected",false}}})}};
         if(job.key=="tray"){state["trayResult"]=trayCalls.load()>=2;state["trayRequest"]=job.value.value("request",0u);}
         state["devices"]=Json::array({{{"id","test-device-id"},{"name","Test headset"},{"canPair",pairings.load()==0},{"paired",pairings.load()>0}}});

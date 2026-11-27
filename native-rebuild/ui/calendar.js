@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './dom.js';
-import {solidMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {solidMaterialOptions as materials,resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
 const themes=()=>[['spacious',t('经典','Classic')],['split',t('舒展','Spacious')],['todo',t('待办','Todo')]];
@@ -37,7 +37,7 @@ export function calendarPage(state,tab='settings') {
     `<div class="setting-row"><label for="calendar-theme">${t('日历主题','Calendar theme')}</label>${settingsSelect('calendar-theme',t('日历主题','Calendar theme'),p.theme,themes(),disabled)}</div>`+
     `<div class="setting-row"><label for="calendar-material">${t('材质设置','Material')}</label>${settingsSelect('calendar-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
     colorControl('textColor',t('字体颜色','Text color'),p.textColor,disabled)+colorControl('highlightColor',t('高亮颜色','Highlight color'),p.highlightColor,disabled)+
-    `<div class="reset-row"><button class="reset" data-action="calendar-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>` :
+    resetRow('calendar-reset',disabled) :
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3><p>${description}</p><p>${t('组件可独立启用，桌面位置随拖拽保存。退出 Lume 时，组件会一同关闭。','Enable the widget independently. Its position is saved when dragged. The widget closes when you exit Lume.')}</p>${note}</div>`;
   return settingsFrame({title:t('日历','Calendar'),description,tab,body,status:calendarStatus(state),error:state.calendarStatus==='error',scope:'calendar'});
 }
@@ -45,7 +45,6 @@ export function syncCalendarControls(root,state) {
   root.querySelectorAll('.calendar-stage-note').forEach(note=>{note.textContent=stageNote(state);});
   const disabled=state.calendarStatus==='saving';
   root.querySelectorAll('[data-action="calendar-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.calendar.enabled);
     button.setAttribute('aria-checked',String(state.calendar.enabled));button.disabled=disabled;
   });
   syncSettingsSelect(root,'calendar-theme',state.calendar.theme,themes(),disabled);

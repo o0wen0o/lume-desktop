@@ -148,7 +148,7 @@ test('音乐组件卡片和搜索结果复用桌面控制器的开关及忙态',
       const button=html.match(/<button\b[^>]*data-action="music-toggle"[^>]*>/)?.[0];
       assert.ok(button,'音乐卡片应使用可操作的开关');
       assert.ok(button.includes(`aria-checked="${enabled}"`));
-      assert.ok(button.includes(`class="switch${enabled?' checked':''}"`));
+      assert.ok(button.includes('class="lume-switch lume-switch--sm"'));
       assert.equal(/\bdisabled\b/.test(button),pending);
     }
   }

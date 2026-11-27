@@ -198,7 +198,7 @@ try {
       assert.equal(await page.locator('[data-radial-slot]').count(),10);
       const overflow=await page.locator('[data-settings-scope="radial"]').evaluate(root=>{
         const container=root.getBoundingClientRect();
-        return [...root.querySelectorAll('[data-radial-slot],.setting-select,[data-radial-shortcut],.reset')]
+        return [...root.querySelectorAll('[data-radial-slot],.setting-select,[data-radial-shortcut],[data-action="radial-reset"]')]
           .filter(element=>{const rect=element.getBoundingClientRect();return rect.left<container.left-1||
             rect.right>container.right+1||element.scrollWidth>element.clientWidth+1;})
           .map(element=>element.className);

@@ -6,7 +6,6 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Devices.Enumeration.h>
-#include <winrt/Windows.UI.ViewManagement.h>
 #include <algorithm>
 #include <map>
 #include <mutex>
@@ -232,11 +231,5 @@ bool PairDevice(const std::wstring& id) {
         const auto status = pairing.PairAsync().get().Status();
         return status == DevicePairingResultStatus::Paired || status == DevicePairingResultStatus::AlreadyPaired;
     } catch (...) { return false; }
-}
-std::uint32_t AccentColor() {
-    try {
-        const auto color = winrt::Windows::UI::ViewManagement::UISettings().GetColorValue(winrt::Windows::UI::ViewManagement::UIColorType::AccentDark1);
-        return (static_cast<std::uint32_t>(color.R) << 16) | (static_cast<std::uint32_t>(color.G) << 8) | color.B;
-    } catch (...) { return 0x0067c0; }
 }
 }  // namespace lume::platform::windows::control_center

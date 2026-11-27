@@ -16,7 +16,7 @@ test('wallpaper loading recovery with production CSP and real image decoding',{
   const server=createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,'http://localhost');
-      if(url.pathname==='/')return res.end(`<!doctype html><html><head>${csp}<link rel="stylesheet" href="/app.css"></head><body><div id="fixture" style="position:relative;width:900px;height:520px"></div></body></html>`);
+      if(url.pathname==='/')return res.end(`<!doctype html><html><head>${csp}<link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/app.css"></head><body><div id="fixture" style="position:relative;width:900px;height:520px"></div></body></html>`);
       const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
       if(!file.startsWith(root))return res.writeHead(403).end();
       res.setHeader('Content-Type',file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'application/octet-stream');

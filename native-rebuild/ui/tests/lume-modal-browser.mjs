@@ -50,7 +50,7 @@ const server = http.createServer((req,res) => {
   const route = new URL(req.url,"http://localhost").pathname;
   if(route === "/modal-fixture") {
     res.setHeader("Content-Type","text/html;charset=utf-8");
-    res.end('<!doctype html><html lang="zh-CN"><head><link rel="stylesheet" href="/app.css"></head><body><button id="anchor">Focus target</button></body></html>');
+    res.end('<!doctype html><html lang="zh-CN"><head><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/app.css"></head><body><button id="anchor">Focus target</button></body></html>');
     return;
   }
   const file = path.resolve(ui,"."+(route==="/"?"/index.html":route));
@@ -176,12 +176,13 @@ try {
       const layout = await modal.evaluate(e=>{
         const r=e.getBoundingClientRect(),s=getComputedStyle(e);
         return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,overflow:e.scrollWidth>e.clientWidth,
-          blur:s.backdropFilter,background:s.backgroundColor,letterSpacing:s.letterSpacing};
+          radius:s.borderRadius,background:s.backgroundColor,letterSpacing:s.letterSpacing};
       });
       assert.ok(layout.left>=0 && layout.right<=viewport.width && layout.top>=0 && layout.bottom<=viewport.height);
       assert.equal(layout.overflow,false);
-      assert.match(layout.blur,/blur\(22px\)/);
-      assert.equal(layout.background,"rgba(26, 36, 52, 0.46)");
+      // The shared .lume-dialog panel: --lume-surface-1 with the 3xl radius.
+      assert.equal(layout.radius,"24px");
+      assert.equal(layout.background,"rgb(25, 27, 32)");
       const pixels = PNG.sync.read(await modal.screenshot());
       const colors = new Set();
       for(let i=0;i<pixels.data.length;i+=64)colors.add(pixels.data.subarray(i,i+3).toString("hex"));

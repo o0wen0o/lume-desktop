@@ -12,7 +12,7 @@ export function settingsFrame({title,description,tab,body,status='',error=false,
     ['home',t('首页','Home')],['todo',t('待办','To-do')],['notifications',t('通知','Notifications')],['settings',t('设置','Settings')],['details',t('详情','Details')]
   ]:[...extraPages,['settings',t('设置','Settings')],['details',t('详情','Details')]]);
   const navigation=`<aside class="settings-side-nav" aria-label="${h(title)}">
-    <button type="button" class="settings-side-nav__back lume-icon-button" data-action="back" aria-label="${h(backLabel)}" title="${h(backLabel)}">${lumeIcon('back')}</button>
+    <button type="button" class="settings-side-nav__back lume-icon-button lume-icon-button--lg" data-action="back" aria-label="${h(backLabel)}" title="${h(backLabel)}">${lumeIcon('back')}</button>
     <nav class="settings-side-nav__links" role="tablist" aria-label="${h(title)}">
       ${pages.map(([key,label,icon=key])=>
         `<button type="button" role="tab" aria-label="${h(label)}" title="${h(label)}" aria-selected="${tab===key}" data-tab="${key}">${lumeIcon(icon,{selected:tab===key})}</button>`).join('')}
@@ -34,7 +34,13 @@ export function settingsGroup(body,label='',{collapsible=false}={}) {
 
 export function settingsSelect(id,label,value,options,disabled=false) {
   const selected=options.find(option=>option[0]===value);
-  return `<div class="setting-select"><button class="setting-select-trigger" id="${id}" type="button" role="combobox" aria-label="${h(label)}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-options" data-select="${id}" ${disabled?'disabled':''}><span>${h(selected?.[1]||'')}</span><svg viewBox="0 0 12 12" width="12" height="12"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor"/></svg></button><div class="setting-select-options" id="${id}-options" role="listbox" aria-label="${h(label)}" hidden>${options.map(([key,text])=>`<button type="button" role="option" aria-selected="${key===value}" data-select-value="${key}" data-select-owner="${id}">${h(text)}<span aria-hidden="true">${key===value?'✓':''}</span></button>`).join('')}</div></div>`;
+  return `<div class="setting-select"><button class="setting-select-trigger" id="${id}" type="button" role="combobox" aria-label="${h(label)}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-options" data-select="${id}" ${disabled?'disabled':''}><span>${h(selected?.[1]||'')}</span><svg viewBox="0 0 12 12" width="12" height="12"><path d="m2 4 4 4 4-4" fill="none" stroke="currentColor"/></svg></button><div class="setting-select-options lume-menu" id="${id}-options" role="listbox" aria-label="${h(label)}" hidden>${options.map(([key,text])=>`<button type="button" class="lume-menu__item" role="option" aria-selected="${key===value}" data-select-value="${key}" data-select-owner="${id}">${h(text)}<span aria-hidden="true">${key===value?'✓':''}</span></button>`).join('')}</div></div>`;
+}
+
+// The "Restore defaults" row that ends a component's settings page.
+export function resetRow(action,disabled,{title=false}={}) {
+  const label=t('恢复默认','Restore defaults');
+  return `<div class="reset-row"><button type="button" class="lume-button" data-action="${action}"${title?` title="${h(label)}"`:''} ${disabled?'disabled':''}>${h(label)}</button></div>`;
 }
 
 // A pending native request must block activation without discarding keyboard focus.
@@ -54,6 +60,9 @@ export function syncSettingsSelect(root,id,value,options,disabled,preserveFocus=
   if(disabled) {list.hidden=true;trigger.setAttribute('aria-expanded','false');}
   list.querySelectorAll('[role="option"]').forEach(option=>{
     const selected=option.dataset.selectValue===value;
+    // Labels can follow other state (the Dock position names follow its edge).
+    const text=options.find(([key])=>key===option.dataset.selectValue)?.[1];
+    if(text!==undefined&&option.firstChild?.nodeType===3&&option.firstChild.data!==text)option.firstChild.data=text;
     option.disabled=disabled;
     option.setAttribute('aria-selected',String(selected));
     option.querySelector('span').textContent=selected?'✓':'';

@@ -117,16 +117,25 @@ test('Dock layout controls work through the real page and native protocol',{
           assert.equal(await page.locator(`#${id}-number`).inputValue(),value,'slider syncs numeric input');
         }
         await selectTab('dock');
-        await page.locator('[data-dock-position="left"]').click();
+        const pickPosition=async value=>{
+          await page.locator('#dock-position-mode').click();
+          await page.locator(`[data-select-owner="dock-position-mode"][data-select-value="${value}"]`).click();
+        };
+        const row=await page.locator('#dock-position-mode').evaluate(trigger=>{
+          const label=trigger.closest('.setting-row').querySelector('label').getBoundingClientRect(),box=trigger.getBoundingClientRect();
+          return {sameLine:Math.abs((label.top+label.bottom)/2-(box.top+box.bottom)/2)<2,labelLeft:label.right<=box.left};
+        });
+        assert.deepEqual(row,{sameLine:true,labelLeft:true},'the position dropdown shares a line with its label');
+        await pickPosition('left');
         await page.waitForFunction(()=>window.dockFixture.state.positionMode==='left');
         assert.ok(await page.locator('[data-dock-position-offset-row]').isVisible());
         const offset=page.locator('#dock-position-offset-number');
         await offset.fill('25');await offset.press('Enter');
         await page.waitForFunction(()=>window.dockFixture.state.positionOffset===25);
         assert.ok(await page.evaluate(()=>window.dockFixture.commands.includes('v1|dock|positionOffset|25')));
-        await page.locator('[data-dock-position="right"]').click();
+        await pickPosition('right');
         await page.waitForFunction(()=>window.dockFixture.state.positionMode==='right');
-        await page.locator('[data-dock-position="center"]').click();
+        await pickPosition('center');
         await page.waitForFunction(()=>window.dockFixture.state.positionMode==='center');
         assert.ok(await page.locator('[data-dock-position-offset-row]').isHidden());
         for(const [id,value,key] of [['dock-icon-scale','81','iconScale'],['dock-bottom-offset','73','bottomOffset'],['dock-icon-spacing','17','iconSpacing'],['dock-launchpad-scale','97','launchpadScale'],['dock-launchpad-icon-scale','120','launchpadIconScale']]){

@@ -100,8 +100,8 @@ export function mountAccount(host,{bridge,language='zh-CN',onBusyChange=()=>{}}=
   root.innerHTML=`<div class="application-account__empty" data-account-empty>
     <svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${USER_ICON_PATH}"/></svg>
     <span data-account-status role="status"></span>
-    <div class="application-account__actions"><button type="button" data-account-action="login" class="primary"></button>
-    <button type="button" data-account-action="cancelLogin"></button><button type="button" data-account-action="snapshot" hidden></button></div></div>
+    <div class="application-account__actions"><button type="button" data-account-action="login" class="lume-button lume-button--lg lume-button--primary"></button>
+    <button type="button" class="lume-button lume-button--lg" data-account-action="cancelLogin"></button><button type="button" class="lume-button lume-button--lg" data-account-action="snapshot" hidden></button></div></div>
     <div data-account-profile hidden><div class="application-account__header">
     <div class="application-account__avatar-frame"><span data-account-avatar-fallback>${LUME_LOGO}</span><img data-account-avatar hidden referrerpolicy="no-referrer" alt="">
     <span class="application-account__avatar-badge" data-account-avatar-badge hidden><img src="${VIP_BADGE_URL}" alt=""></span></div>
@@ -110,12 +110,12 @@ export function mountAccount(host,{bridge,language='zh-CN',onBusyChange=()=>{}}=
     <span data-account-expiry></span><span data-account-remaining></span></div>
     <div class="application-account__signed-in" data-account-text="signedIn"></div></div></div>
     <section class="application-account__section"><h3 data-account-text="profileTitle"></h3>
-    <div class="application-account__actions"><button type="button" data-account-action="chooseAvatar"></button></div>
+    <div class="application-account__actions"><button type="button" class="lume-button lume-button--lg" data-account-action="chooseAvatar"></button></div>
     <label class="application-account__field"><span data-account-text="name"></span><input data-account-name-input type="text" maxlength="64" autocomplete="off" spellcheck="false"></label>
-    <div class="application-account__actions"><button type="button" class="primary" data-account-action="updateName"></button>
-    <button type="button" data-account-action="refresh"></button></div></section>
+    <div class="application-account__actions"><button type="button" class="lume-button lume-button--lg lume-button--primary" data-account-action="updateName"></button>
+    <button type="button" class="lume-button lume-button--lg" data-account-action="refresh"></button></div></section>
     <section class="application-account__section"><h3 data-account-text="sessionTitle"></h3><p data-account-text="sessionDescription"></p>
-    <div class="application-account__actions"><button type="button" class="danger" data-account-action="logout"></button></div></section></div>
+    <div class="application-account__actions"><button type="button" class="lume-button lume-button--lg lume-button--danger" data-account-action="logout"></button></div></section></div>
     <p class="application-account__message" data-account-message role="status" aria-live="polite"></p>`;
   root.querySelectorAll('[data-account-action]').forEach(button=>{
     const path=actionPaths[button.dataset.accountAction];

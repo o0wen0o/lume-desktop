@@ -39,6 +39,8 @@
 
 `reference.css`、`titlebar.css`、`icons.js` 来自原文件提取；`app.css` 中动态styled属性改成class/CSS变量，未引入新的布局系统。窗口默认尺寸、1536×864参考画布缩放与全屏切换由宿主管理；34 CSS px 圆角由页面根节点单次裁剪保留合成透明度，UI不额外整体scale。
 
+2026-11-27 视觉统一：`tokens.css` 定义共享调色板（灵动岛 `#5b7bea` / `#191b20` / `#25282e`）、字号、圆角和缓动曲线；`app.css`、`titlebar.css` 及其他非音乐样式改为引用这些变量，原 antd 蓝 `#177ddc`、控件 2px 圆角和 SF/-apple-system 字体栈随之替换。`reference.css`、`music*.css` 与 `music-visualizers/` 仍保留原值（音乐像素对齐测试锁定）。`components.css` 合并原先各自实现的开关（`app.css` 的 `.switch`、岛通知 `.in-switch`、控制中心 `.cc-switch`、应用设置的复选框开关）和滑块（`.setting-range` 内的 range、控制中心 `.cc-range`）为 `.lume-switch` 与 `.lume-range`；开关状态只认 `aria-checked`/`:checked`，不再使用 `checked` 类。随后按钮与弹层也合并：`.lume-button` 取代 `.reset`、`.cc-button`、`.tb-primary`/`.tb-soft`、应用设置与账号页按钮、更新弹窗按钮和时间选择器按钮；`.lume-icon-button` 取代 `.tb-icon`、`.cc-icon`；`.lume-menu` 取代 settings-choice 弹层、`.setting-select-options`、壁纸排序菜单、控制中心选择菜单和标题栏账号菜单；`.lume-dialog` 统一更新弹窗与待办编辑面板（原更新弹窗的玻璃半透明和白色主按钮改为实色面板和强调色主按钮）。Dock 设置里的分段按钮（水平/垂直位置、材质、显示策略、运行区显示方式）与原生 `<select>` 的 Dock 位置改为其他组件页使用的 `settingsSelect` 下拉，标签和下拉同在一行；灵动岛设置页的显示层级与开关放进同样的 `settingsGroup` 卡片行。
+
 2026-09-27 试装修复：`startup.js` 等待已存在的首页图片、字体和两帧布局后发送 ready，结束首次壁纸淡入，宿主才显示主窗口；官方目录未到达时不等待或替换内置封面。后续轮播动画保留。失败由宿主有期限的错误页处理。任务栏控件立即显示请求方向，确认状态独立保留，失败回滚；不把请求方向称为系统已应用。当前验证见[试装反馈报告](../../docs/verification/2026-09-27-trial-feedback.md)。
 
 ## 资产和时钟

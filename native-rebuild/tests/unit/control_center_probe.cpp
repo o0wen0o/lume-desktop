@@ -26,7 +26,7 @@ void Shot(RECT r,const wchar_t* path){
 }
 int main(int argc,char** argv){
     if(argc>1&&std::string(argv[1])=="net"){winrt::init_apartment(winrt::apartment_type::multi_threaded);
-        std::cout<<"accent="<<std::hex<<control_center::AccentColor()<<std::dec<<std::endl;control_center::ScanNetworks();Sleep(3500);
+        control_center::ScanNetworks();Sleep(3500);
         for(const auto& n:control_center::Networks())std::wcout<<L"net signal="<<n.signal<<L" secured="<<n.secured<<L" connected="<<n.connected<<L" known="<<n.known<<std::endl;
         for(const auto& d:control_center::PairedDevices())std::wcout<<L"device connected="<<d.connected<<std::endl;return 0;}
     if(argc>1&&std::string(argv[1])=="tray"){SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);

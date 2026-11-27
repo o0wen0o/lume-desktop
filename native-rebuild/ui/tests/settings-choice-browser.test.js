@@ -105,7 +105,6 @@ async function inspectPopup(page,popup,report,name) {
       viewport:{width:innerWidth,height:innerHeight},background:getComputedStyle(node).backgroundColor,
       backgroundImage:getComputedStyle(node).backgroundImage,
       kind:node.getAttribute('data-settings-choice-popup')||'legacy',
-      desktopBeauty:node.classList.contains('settings-choice-popup--desktop-beauty')||!!node.closest('.settings--sidebar,.DesktopBeautyLayout'),
       selected:selected.map(option=>({text:option.textContent.trim(),background:getComputedStyle(option).backgroundColor,
         image:getComputedStyle(option).backgroundImage,color:getComputedStyle(option).color,
         column:option.closest('[data-settings-choice-column]')?.dataset.settingsChoiceColumn||''}))};
@@ -116,13 +115,10 @@ async function inspectPopup(page,popup,report,name) {
     Math.abs(appearance.trigger.top-appearance.rect.bottom))<=14,name+' stays anchored next to its trigger under interface scaling');
   assert.ok(appearance.selected.length>0,name+' exposes the selected value');
   assert.equal(appearance.backgroundImage,'none',name+' has no menu background gradient');
-  assert.ok(['rgb(34, 34, 34)','rgb(36, 36, 36)'].includes(appearance.background),
-    name+' keeps a neutral dark menu background: '+appearance.background);
+  assert.equal(appearance.background,'rgb(37, 40, 46)',name+' uses the shared surface token for its menu background');
   for(const selected of appearance.selected) {
-    const purple=!appearance.desktopBeauty&&(appearance.kind==='legacy'||selected.column==='minute');
     assert.equal(selected.image,'none',name+' selected row has no mixed gradient');
-    assert.equal(selected.background,appearance.desktopBeauty?'rgb(91, 123, 234)':purple?'rgb(121, 84, 201)':'rgb(22, 119, 255)',
-      name+' selected row uses its desktop-style or application accent');
+    assert.equal(selected.background,'rgb(91, 123, 234)',name+' selected row uses the shared accent');
   }
   if(appearance.kind==='time')assert.deepEqual(appearance.selected.map(selected=>selected.column),['hour','minute'],
     name+' shows the selected hour and minute');

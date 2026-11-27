@@ -33,8 +33,4 @@ struct Device {
 std::vector<Device> PairedDevices();
 std::vector<Device> BluetoothDevices();
 bool PairDevice(const std::wstring& id);
-
-// The Windows accent color the panel uses for "on" (0xRRGGBB): the darker
-// accent shade Windows uses for filled controls, default blue when unknown.
-std::uint32_t AccentColor();
 }  // namespace lume::platform::windows::control_center

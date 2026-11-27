@@ -869,7 +869,6 @@ for(const width of [1440,390])test(`生产 app：音乐卡片启停、失败回�
   const checkCard=async(enabled,pending)=>{
     assert.equal(await card.count(),1);
     assert.equal(await card.getAttribute('aria-checked'),String(enabled));
-    assert.equal(await card.evaluate(node=>node.classList.contains('checked')),enabled);
     assert.equal(await card.isDisabled(),pending);
   };
   await checkCard(true,false);

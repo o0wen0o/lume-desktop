@@ -34,7 +34,7 @@ const desktop={wifi:{available:true,on:true,ssid:'Home-5G',signal:90},ethernet:f
   hotspot:{available:true,on:false,reason:''},airplane:{available:true,on:false},
   audio:{available:true,volume:40,muted:false,output:'a',outputs:[{id:'a',name:'Speakers (Realtek Audio)'},{id:'b',name:'DELL G2725D (NVIDIA High Definition Audio)'}]},
   brightness:{available:true,level:54,display:'\\\\.\\DISPLAY1',displays:[{id:'\\\\.\\DISPLAY1',name:'BenQ PD2706QN'},{id:'\\\\.\\DISPLAY2',name:'DELL G2725D'}]},
-  battery:{available:false,percent:0,charging:false},tray:true,accent:'#0067c0'};
+  battery:{available:false,percent:0,charging:false},tray:true};
 // A wired desktop with no wireless hardware and a monitor without DDC/CI.
 const wired={...desktop,wifi:{available:false,on:false,ssid:'',signal:0},ethernet:true,bluetooth:{available:false,on:false},
   hotspot:{available:false,on:false,reason:'hardware'},airplane:{available:false,on:false},
@@ -115,12 +115,12 @@ test('control center renders every machine profile and sends commands',{skip:pro
         assert.ok(await tab.evaluate(()=>window.ccHost.sent.some(m=>m.key==='view'&&m.value==='')),'leaving the list tells the host');
         await tab.click('[data-cc-view="bluetooth"]');await tab.waitForSelector('[data-cc-power="bluetooth"]');
         // The earlier tile click turned Bluetooth off; the list header switch turns it back on.
-        if(!(await tab.$('.cc-switch.is-on')))await tab.click('[data-cc-power="bluetooth"]');
+        if(!(await tab.$('[data-cc-power="bluetooth"][aria-checked="true"]')))await tab.click('[data-cc-power="bluetooth"]');
         await tab.waitForSelector('.cc-row');await tab.waitForTimeout(400);
         assert.match(await tab.textContent('.cc-list'),/WH-1000XM5[\s\S]*已连接/);
         await tab.screenshot({path:path.join(output,'bluetooth-list.png')});
-        const accent=await tab.evaluate(()=>getComputedStyle(document.querySelector('.cc-switch.is-on')).backgroundColor);
-        assert.equal(accent,'rgb(0, 103, 192)','the system accent colors the switch');
+        const accent=await tab.evaluate(()=>getComputedStyle(document.querySelector('[data-cc-power="bluetooth"][aria-checked="true"]')).backgroundColor);
+        assert.equal(accent,'rgb(91, 123, 234)','the --lume-accent token colors the switch');
       }
       assert.deepEqual(errors,[]);await tab.close();
     }

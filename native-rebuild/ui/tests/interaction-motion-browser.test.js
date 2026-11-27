@@ -143,12 +143,12 @@ test('shared motion adapters: wrapped items, rapid reversal, upward menus, reduc
   const page=await harness.browser.newPage({viewport:{width:900,height:700},reducedMotion:'no-preference'});
   try{
     await page.route(harness.origin+'/motion-fixture',route=>route.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8">
-      <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/dynamic-island.css"><link rel="stylesheet" href="/application-settings.css"><link rel="stylesheet" href="/music.css"><link rel="stylesheet" href="/interaction-motion.css">
+      <link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/dynamic-island.css"><link rel="stylesheet" href="/application-settings.css"><link rel="stylesheet" href="/music.css"><link rel="stylesheet" href="/interaction-motion.css">
       <main id="fixture" style="position:relative;width:100%;height:100%;padding:30px">
       <div class="island-appearance__segments" aria-labelledby="fixture-label" style="width:170px;flex-wrap:wrap"><button data-value="one" aria-pressed="true">One</button><button data-value="two" aria-pressed="false">Two</button><button data-value="three" aria-pressed="false" style="flex-basis:100%">Three</button></div>
       <div class="MusicAudioQualityPicker" style="position:absolute;bottom:35px;left:60px;width:120px"><button aria-expanded="false">Quality</button><div class="MusicAudioQualityMenu" role="menu" hidden><button>Standard</button><button>Lossless</button></div></div>
       <div class="MusicVisualizerPicker" style="position:absolute;top:330px;left:400px;width:130px"><button aria-expanded="false">Effect</button><div class="MusicVisualizerMenu" role="listbox" hidden><button>One</button><button>Two</button></div></div>
-      <button class="switch" role="switch" aria-checked="false"><span></span></button>
+      <button class="lume-switch" role="switch" aria-checked="false"></button>
       <nav class="application-settings__nav" style="width:200px;padding:0;margin:20px"><button data-settings-section="general" class="active">General</button><button data-settings-section="about">About</button></nav>
       <div class="MusicSidebar" style="position:relative;width:190px;height:100px"><nav class="MusicNav"><button class="MusicNavItem is-active" data-music-nav="one">One</button><button class="MusicNavItem" data-music-nav="two">Two</button></nav></div>
       <div class="MusicRailTabs" style="width:220px"><button aria-selected="true">Queue</button><button aria-selected="false">Playlists</button></div>
@@ -183,12 +183,13 @@ test('shared motion adapters: wrapped items, rapid reversal, upward menus, reduc
       await new Promise(requestAnimationFrame);
     });
     assert.equal(await page.locator('.island-appearance__segments [data-lume-motion-indicator]').count(),1,'changing screen/button inventories restores exactly one indicator');
-    const switchMotion=await page.locator('.switch').evaluate(async control=>{
-      const thumb=control.querySelector('span'),before=Number.parseFloat(getComputedStyle(thumb).left);
-      control.classList.add('checked');control.setAttribute('aria-checked','true');await new Promise(requestAnimationFrame);
-      const animation=thumb.getAnimations()[0];if(!animation)throw new Error('Switch thumb did not transition');
-      animation.pause();animation.currentTime=90;const middle=Number.parseFloat(getComputedStyle(thumb).left);
-      animation.finish();return {before,middle,end:Number.parseFloat(getComputedStyle(thumb).left)};
+    const switchMotion=await page.locator('.lume-switch').evaluate(async control=>{
+      const offset=()=>new DOMMatrix(getComputedStyle(control,'::after').transform).m41,before=offset();
+      control.setAttribute('aria-checked','true');await new Promise(requestAnimationFrame);
+      const animation=control.getAnimations({subtree:true}).find(item=>item.effect?.pseudoElement==='::after'&&item.transitionProperty==='transform');
+      if(!animation)throw new Error('Switch thumb did not transition');
+      animation.pause();animation.currentTime=90;const middle=offset();
+      animation.finish();return {before,middle,end:offset()};
     });
     assert.ok(between(switchMotion.middle,switchMotion.before,switchMotion.end),'switch thumb moves continuously');
     for(const selector of ['.MusicAudioQualityMenu','.MusicVisualizerMenu']){
@@ -210,7 +211,7 @@ test('shared motion adapters: wrapped items, rapid reversal, upward menus, reduc
     });
     assert.ok(await page.locator('[data-lume-motion-indicator]').evaluateAll(elements=>elements.every(element=>element.getAnimations().length===0)));
     assert.equal(await page.locator('[data-lume-motion-closing]').count(),0);
-    assert.equal(await page.locator('.switch span').evaluate(element=>getComputedStyle(element).transitionDuration),'0s');
+    assert.equal(await page.locator('.lume-switch').evaluate(element=>getComputedStyle(element,'::after').transitionDuration),'0s');
     await page.evaluate(()=>window.motion.dispose());
     assert.equal(await page.locator('[data-lume-motion-indicator],[data-lume-motion-group],[data-lume-motion-menu]').count(),0,'disposal releases decorations and animations');
   }finally{await page.close();await harness.close();}

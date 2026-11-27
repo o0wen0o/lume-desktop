@@ -49,9 +49,9 @@ export function validTodoBoardState(m){
 }
 
 const columns=()=>[
-  {key:'today',label:t('今天','Today'),hint:t('今天与已逾期','Today and overdue'),dot:'#5b7bea'},
+  {key:'today',label:t('今天','Today'),hint:t('今天与已逾期','Today and overdue'),dot:'var(--lume-accent)'},
   {key:'later',label:t('计划中','Upcoming'),hint:t('之后的安排','Later this month and beyond'),dot:'#b48cff'},
-  {key:'done',label:t('已完成','Completed'),hint:t('最近完成','Recently finished'),dot:'#3fcf8e'},
+  {key:'done',label:t('已完成','Completed'),hint:t('最近完成','Recently finished'),dot:'var(--lume-success)'},
 ];
 const filters=()=>[['all',t('全部','All')],['today',t('今天','Today')],['week',t('本周','This week')],['overdue',t('已逾期','Overdue')]];
 
@@ -101,7 +101,7 @@ export function mountTodoBoards(root,{bridge,notify=()=>{}}={}){
         <div class="tb-head__title"><h2>${t('待办','To-dos')}</h2><p data-tb-summary></p></div>
         <div class="tb-head__tools">
           <label class="tb-search">${icon.search}<input type="search" data-tb-search placeholder="${t('搜索任务','Search tasks')}" value="${h(s.search)}" autocomplete="off" spellcheck="false"></label>
-          <button type="button" class="tb-primary" data-tb-new>${icon.plus}<span>${t('新建待办','New task')}</span></button>
+          <button type="button" class="lume-button lume-button--primary" data-tb-new>${icon.plus}<span>${t('新建待办','New task')}</span></button>
         </div>
       </header>
       <div class="tb-toolbar">
@@ -139,7 +139,7 @@ export function mountTodoBoards(root,{bridge,notify=()=>{}}={}){
         <span class="tb-card__meta"><span class="tb-chip${overdue?' is-overdue':''}">${icon.clock}${h(overdue?t('逾期 · ','Overdue · ')+when:when)}</span>${task.repeat?`<span class="tb-meta-icon" title="${t('重复','Repeats')}">${icon.repeat}</span>`:''}${task.notes?`<span class="tb-meta-icon" title="${t('有备注','Has notes')}">${icon.note}</span>`:''}${task.reminder>=0?`<span class="tb-meta-icon" title="${t('有提醒','Reminder set')}">${icon.bell}</span>`:''}${task.color!=='none'?`<i class="tb-dot" aria-hidden="true"></i>`:''}</span>
       </button>
       <span class="tb-card__actions">
-        <button type="button" data-tb-delete="${h(task.id)}" aria-label="${t('删除','Delete')}" title="${t('删除','Delete')}" ${data.writable?'':'disabled'}>${icon.trash}</button>
+        <button type="button" class="lume-icon-button" data-tb-delete="${h(task.id)}" aria-label="${t('删除','Delete')}" title="${t('删除','Delete')}" ${data.writable?'':'disabled'}>${icon.trash}</button>
       </span>
       ${stepsRow(task,s)}
     </article>`;
@@ -153,7 +153,7 @@ export function mountTodoBoards(root,{bridge,notify=()=>{}}={}){
       const adding=s.adding===column.key;
       return `<section class="tb-column" data-tb-column="${column.key}" style="--dot:${column.dot}" aria-label="${h(column.label)}">
         <header class="tb-column__head"><i aria-hidden="true"></i><h3>${h(column.label)}</h3><span class="tb-badge">${items.length}</span>
-          ${column.key!=='done'&&data.writable?`<button type="button" class="tb-icon" data-tb-add="${column.key}" aria-label="${t('添加任务','Add task')}">${icon.plus}</button>`:''}</header>
+          ${column.key!=='done'&&data.writable?`<button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-add="${column.key}" aria-label="${t('添加任务','Add task')}">${icon.plus}</button>`:''}</header>
         <div class="tb-column__list" data-tb-drop="${column.key}">
           ${adding?`<form class="tb-quick" data-tb-quick="${column.key}"><input data-tb-quick-input maxlength="500" placeholder="${column.key==='today'?t('今天要做什么？','What needs doing today?'):t('明天要做什么？','What’s next for tomorrow?')}" value="${h(s.addingText||'')}" autocomplete="off"><span>${t('回车添加','Enter to add')}</span></form>`:
             column.key!=='done'&&data.writable?`<button type="button" class="tb-ghost" data-tb-add="${column.key}">${icon.plus}${t('添加任务','Add task')}</button>`:''}
@@ -198,8 +198,8 @@ export function mountTodoBoards(root,{bridge,notify=()=>{}}={}){
     const selected=fromKey(s.selected);
     const markup=`
       <div class="tb-cal">
-        <header class="tb-cal__head"><button type="button" class="tb-icon" data-tb-month="-1" aria-label="${t('上个月','Previous month')}">${icon.left}</button>
-          <h3>${h(monthName)}</h3><button type="button" class="tb-icon" data-tb-month="1" aria-label="${t('下个月','Next month')}">${icon.right}</button>
+        <header class="tb-cal__head"><button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-month="-1" aria-label="${t('上个月','Previous month')}">${icon.left}</button>
+          <h3>${h(monthName)}</h3><button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-month="1" aria-label="${t('下个月','Next month')}">${icon.right}</button>
           <button type="button" class="tb-today" data-tb-today ${s.selected===today()&&s.month===today().slice(0,7)?'disabled':''}>${t('今天','Today')}</button></header>
         <div class="tb-cal__week">${header}</div>
         <div class="tb-cal__grid">${cells}</div>
@@ -207,11 +207,11 @@ export function mountTodoBoards(root,{bridge,notify=()=>{}}={}){
       <div class="tb-agenda">
         <header><div><h3>${h(t(`${selected.getMonth()+1}月${selected.getDate()}日 ${weekdayName(s.selected)}`,`${weekdayName(s.selected)}, ${selected.toLocaleDateString('en-US',{month:'long',day:'numeric'})}`))}</h3>
           <p>${h(t(`${open} 项待办 · ${list.length-open} 项已完成`,`${open} open · ${list.length-open} done`))}</p></div>
-          ${data.writable?`<button type="button" class="tb-icon" data-tb-new-day="${s.selected}" aria-label="${t('在这一天添加任务','Add a task on this day')}">${icon.plus}</button>`:''}</header>
+          ${data.writable?`<button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-new-day="${s.selected}" aria-label="${t('在这一天添加任务','Add a task on this day')}">${icon.plus}</button>`:''}</header>
         ${list.length?`<ul class="tb-agenda__list">${list.map(task=>`<li class="${task.completed?'is-done':''}" style="--tc:${COLOR_RGB[task.color]||'rgba(255,255,255,.34)'}">
             <button type="button" class="tb-check tb-check--small" data-tb-toggle="${h(task.id)}" role="checkbox" aria-checked="${task.completed}" aria-label="${h(task.title)}" ${data.writable?'':'disabled'}>${icon.check}</button>
             <button type="button" class="tb-agenda__title" data-tb-edit="${h(task.id)}">${h(task.title)}</button><time>${h(task.allDay?t('全天','All day'):task.time)}</time>${stepsRow(task,s)}</li>`).join('')}</ul>`:
-          `<div class="tb-agenda__empty">${icon.empty}<p>${t('这一天还没有安排','Nothing planned for this day')}</p>${data.writable?`<button type="button" class="tb-soft" data-tb-new-day="${s.selected}">${t('添加任务','Add task')}</button>`:''}</div>`}
+          `<div class="tb-agenda__empty">${icon.empty}<p>${t('这一天还没有安排','Nothing planned for this day')}</p>${data.writable?`<button type="button" class="lume-button" data-tb-new-day="${s.selected}">${t('添加任务','Add task')}</button>`:''}</div>`}
       </div>`;
     if(markup!==s.sideMarkup){s.sideMarkup=markup;side.innerHTML=markup;}
   }

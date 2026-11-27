@@ -1,4 +1,4 @@
-import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 import {organizerDisplayedEnabled} from './state.js';
 import {settingsRange,syncSettingsRange} from './settings-range.js';
@@ -33,7 +33,7 @@ export function organizerPage(state,tab='settings'){
   const body=tab==='settings'?
     `<div class="setting-row"><label for="organizer-material">${t('材质设置','Material')}</label>${settingsSelect('organizer-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
     `<div class="setting-row">${settingsRange('organizer-icon-scale',t('图标大小','Icon size'),p.iconScale??70,50,120,'%',disabled,'organizer','iconScale')}</div>`+
-    `<div class="reset-row"><button class="reset" data-action="organizer-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>`:
+    resetRow('organizer-reset',disabled):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3>
       <p>${t('默认有「桌面」和「文件」两个标签，图标大小为 70%。个人桌面和公共桌面上的应用及其快捷方式会自动同步到「桌面」，其他项目会同步到「文件」。','The organizer starts with Desktop and Files tabs and 70% icon size. Apps and app shortcuts from your personal and public desktops sync to Desktop. Other items sync to Files.')}</p>
       <p>${t('可将文件或文件夹拖入收纳，拖动图标排序，双击打开。右键选择「显示方式」，可切换折叠或展开，也可选择列表或图标布局。两项选择分别保存。','Drag files or folders into the organizer, drag icons to reorder them, and double-click to open. In the right-click menu, Display lets you collapse or expand the organizer and choose a list or icon layout. Each choice is saved separately.')}</p>
@@ -45,7 +45,7 @@ export function syncOrganizerControls(root,state){
   const disabled=state.organizerStatus==='saving';
   root.querySelectorAll('[data-action="organizer-toggle"]').forEach(button=>{
     const enabled=organizerDisplayedEnabled(state);
-    button.classList.toggle('checked',enabled);button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
+    button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
     button.setAttribute('aria-busy',String(disabled));
     button.title=disabled?organizerStatus(state):'';
   });

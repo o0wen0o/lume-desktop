@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <cstdio>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <thread>
@@ -31,6 +31,9 @@ constexpr UINT kTrayState=WM_APP+0x6fa;
 constexpr UINT_PTR kRefreshTimer=1,kContactTimer=2,kMaterialStartTimer=3;
 constexpr int kWidth=372,kGap=12;
 constexpr float kCornerRadius=22.f;
+// The "on" color (0xRRGGBB): Lume's shared accent, --lume-accent in ui/tokens.css,
+// not the Windows system accent, so the panel matches the Dock, Dynamic Island and settings.
+constexpr std::uint32_t kAccent=0x5b7bea;
 std::atomic<bool> english{false};
 std::atomic<ULONGLONG> lastDismiss{0};
 std::string Utf8(std::wstring_view value){return lume::text::Utf8(value);}
@@ -125,9 +128,6 @@ struct Worker {
             display = state.display;
             auto encoded = Encode(state);
             if(trayResult){encoded["trayResult"]=*trayResult;encoded["trayRequest"]=trayRequest;}
-            char accent[8]{};
-            std::snprintf(accent, sizeof(accent), "#%06x", static_cast<unsigned>(cc::AccentColor() & 0xffffff));
-            encoded["accent"] = accent;
             if (joinStatus == "started") {
                 if (cc::ConnectedTo(joining)) joinStatus = "connected";
                 else if (GetTickCount64() > joinDeadline) { cc::ForgetCreatedProfile(joining);joinStatus = "failed"; }
@@ -263,11 +263,6 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         return found->second.value;
     }
     bool On(const std::string& key){const auto& group=Group(key.c_str());return Value(key,group.value("on",false)).get<bool>();}
-    std::uint32_t Accent()const{
-        const auto text=state.value("accent",std::string{});
-        if(text.size()==7&&text[0]=='#'){unsigned color=0;if(std::sscanf(text.c_str()+1,"%x",&color)==1)return color&0xffffff;}
-        return 0x0067c0;
-    }
     bool Glass()const{return look!=Material::None;}
     bool UseGlass()const{return Glass()&&!solidFallback;}
     void Push(std::string key,Json value){
@@ -338,7 +333,7 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
     }
     void Tile(float x,float y,const std::string& key,const std::wstring& title,const std::wstring& subtitle,bool detail){
         const bool available=Available(key.c_str()),on=On(key);const float alpha=available?1.f:.45f;
-        if(on&&available)canvas->Rounded({x,y,165,72},18,Accent());else Panel({x,y,165,72},18);
+        if(on&&available)canvas->Rounded({x,y,165,72},18,kAccent);else Panel({x,y,165,72},18);
         canvas->Ellipse({x+12,y+19,34,34},0xffffff,.10f*alpha);Glyph(key,x+19,y+26,alpha);
         Text(title,{x+56,y+14,detail?70.f:100.f,24},13.5f,alpha,true);
         Text(subtitle,{x+56,y+41,detail?70.f:100.f,18},11.5f,alpha*.68f);
@@ -353,7 +348,7 @@ struct ControlCenterWindow::Impl : std::enable_shared_from_this<Impl> {
         Glyph(muted?"muted":glyph,28,y+10,available?1.f:.45f);
         if(!available){Text(std::string(key)=="volume"?T(L"没有可用的音频输出",L"No audio output"):T(L"当前显示器不支持调节亮度",L"Brightness unavailable"),{62,y,280,40},12,.45f);return;}
         const int value=std::clamp(Value(key,info.value(std::string(key)=="volume"?"volume":"level",0)).get<int>(),0,100);
-        canvas->Rounded({64,y+17,225,6},3,0xffffff,.18f);canvas->Rounded({64,y+17,225*value/100.f,6},3,Accent());
+        canvas->Rounded({64,y+17,225,6},3,0xffffff,.18f);canvas->Rounded({64,y+17,225*value/100.f,6},3,kAccent);
         canvas->Ellipse({55+225*value/100.f,y+11,18,18},0xffffff);Text(std::to_wstring(value)+L"%",{300,y,44,40},12,.7f,false,WidgetTextAlign::Right);
         Hit({55,y+3,243,34},std::string("slider:")+key,{},available);
         if(std::string(key)=="volume")Hit({20,y+4,32,32},"mute",!muted);

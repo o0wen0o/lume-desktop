@@ -62,20 +62,20 @@ export function createLumeModalController(document, {
   if (!document?.body) throw new TypeError("A document with a body is required");
   const t = () => copy[language] || copy["zh-CN"];
   const dialog = document.createElement("dialog");
-  dialog.className = "lume-modal";
+  dialog.className = "lume-modal lume-dialog";
   dialog.setAttribute("aria-modal", "true");
   dialog.innerHTML = `
     <div class="lume-modal__surface">
       <div class="lume-modal__header">
         <div class="lume-modal__brand">${LUME_LOGO}<span>LumeDesktop</span></div>
-        <button type="button" class="lume-modal__close" data-lume-modal-close><span aria-hidden="true">&#xE8BB;</span></button>
+        <button type="button" class="lume-modal__close lume-icon-button" data-lume-modal-close><span aria-hidden="true">&#xE8BB;</span></button>
       </div>
       <h2 class="lume-modal__title" data-lume-modal-title></h2>
       <p class="lume-modal__version" data-lume-modal-version hidden></p>
       <p class="lume-modal__body" data-lume-modal-body></p>
       <div class="lume-modal__actions">
-        <button type="button" class="lume-modal__button" data-lume-modal-secondary></button>
-        <button type="button" class="lume-modal__button lume-modal__button--primary" data-lume-modal-primary></button>
+        <button type="button" class="lume-modal__button lume-button lume-button--lg" data-lume-modal-secondary></button>
+        <button type="button" class="lume-modal__button lume-button lume-button--lg lume-button--primary" data-lume-modal-primary></button>
       </div>
     </div>`;
   document.body.append(dialog);

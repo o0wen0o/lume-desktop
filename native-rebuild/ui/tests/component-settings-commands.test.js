@@ -44,6 +44,21 @@ test('component selections keep exact command keys and numeric conversions',()=>
   assert.equal(f.commands.length,before);
 });
 
+test('Dock dropdowns send only valid changes of the confirmed value',()=>{
+  const f=fixture();
+  Object.assign(f.state.dock,{edge:'bottom',positionMode:'center',material:'liquid-glass',screen:1,screenCount:2,showRunning:true,runningPreview:false});
+  for(const [id,value] of [['dock-edge','bottom'],['dock-edge','middle'],['dock-position-mode','center'],['dock-position-mode','top'],
+    ['dock-material','liquid-glass'],['dock-screen','1'],['dock-screen','3'],['dock-screen','1.5'],['dock-running-style','icon'],['dock-running-style','grid']])
+    assert.equal(f.controller.select(id,value),true);
+  assert.deepEqual(f.commands,[]);
+  for(const [id,value] of [['dock-edge','left'],['dock-position-mode','right'],['dock-material','frosted-glass'],
+    ['dock-screen','2'],['dock-screen','0'],['dock-running-style','preview']])f.controller.select(id,value);
+  assert.deepEqual(f.commands,[['dock','edge','left'],['dock','positionMode','right'],['dock','material','frosted-glass'],
+    ['dock','screen',2],['dock','screen',0],['dock','runningPreview',true]]);
+  f.state.dock.showRunning=false;f.controller.select('dock-running-style','preview');
+  assert.equal(f.commands.length,6,'the display style is inert while the running area is hidden');
+});
+
 test('component buttons toggle the current confirmed property and preserve special command names',()=>{
   const f=fixture();
   for(const scope of ['clock','calendar','performance','spectrum','todayTodo','almanac','weather',

@@ -29,7 +29,7 @@ import {
 } from "./pages.js";
 import {updateClockPreview} from './clock.js';
 import {mountRadialShortcut} from './radial.js';
-import {mountDockSummonShortcut,syncDockControls} from './dock.js';
+import {mountDockSummonShortcut} from './dock.js';
 import {islandStatus,syncIslandControls,validIslandHoverDelay,previewIslandHoverDelay} from './dynamic-island.js';
 import {createComponentSettingsController} from './component-settings.js';
 import {statusKey} from './settings-page-controller.js';
@@ -857,16 +857,6 @@ content.addEventListener("click", (event) => {
     if(['click','hover'].includes(mode)&&state.dynamicIsland.hover!==(mode==='hover'))request('dynamicIsland','hover',mode==='hover');
   } else if (button.matches('button[data-island-shape]')) {
     if(button.dataset.islandShape!==state.dynamicIsland.shape)request('dynamicIsland','shape',button.dataset.islandShape);
-  } else if (button.dataset.dockScreen!==undefined) {
-    const screen=Number(button.dataset.dockScreen);
-    if(Number.isInteger(screen)&&screen>=0&&screen<=state.dock.screenCount&&screen!==state.dock.screen)request('dock','screen',screen);
-  } else if (button.dataset.dockRunningPreview!==undefined) {
-    const preview=button.dataset.dockRunningPreview==='true';
-    if(state.dock.showRunning&&preview!==state.dock.runningPreview)request('dock','runningPreview',preview);
-  } else if (button.dataset.dockMaterial) {
-    if(button.dataset.dockMaterial!==state.dock.material)request('dock','material',button.dataset.dockMaterial);
-  } else if (button.dataset.dockPosition) {
-    if(button.dataset.dockPosition!==state.dock.positionMode)request('dock','positionMode',button.dataset.dockPosition);
   } else if (componentCommands.action(button.dataset.action)) return;
   else if (button.dataset.action === "music-toggle")
     ensureMusicDesktopController().then(controller=>{
@@ -939,12 +929,6 @@ content.addEventListener("submit", (event) => {
   else if (query) dispatch({ type: "navigate", view: "search", query });
 });
 content.addEventListener("change", (event) => {
-  if(event.target.id==='dock-edge'){
-    const edge=event.target.value;
-    if(event.target.disabled||!['top','bottom','left','right'].includes(edge)){syncDockControls(content,state);return;}
-    if(edge!==(state.dock.edge??'bottom'))request('dock','edge',edge);
-    return;
-  }
   if(event.target.matches('[data-island-hover-delay]')){
     const slider=event.target,value=slider.valueAsNumber;
     if(slider.disabled||slider.getAttribute('aria-disabled')==='true'||!validIslandHoverDelay(value)){syncIslandControls(content,state);return;}

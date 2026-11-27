@@ -1,5 +1,5 @@
 import {toggle,escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsControlBusy,glassMaterialOptions} from './settings-frame.js';
+import {settingsFrame,settingsGroup,settingsSelect,syncSettingsControlBusy,glassMaterialOptions} from './settings-frame.js';
 import {t} from './localization.js';
 import {expandedWidgetPicker,syncExpandedWidgetPicker,validExpandedLayout,expandedSelectionSummary,decodeExpandedLayout,encodeExpandedLayout} from './expanded-widgets.js';
 import {todoBoardMarkup} from './todo-board.js';
@@ -156,7 +156,7 @@ function islandHome(state) {
             <div class="setting-range" data-island-delay-range>
               <label class="island-appearance__label" for="island-hover-delay">${t('悬停延迟','Hover delay')}</label>
               <div class="island-animation__delay">
-                <input id="island-hover-delay" data-island-hover-delay type="range" min="100" max="1000" step="50" value="${p.hoverDelayMs??300}" aria-valuetext="${delayLabel(p.hoverDelayMs??300)}" ${busy(state)?'disabled':''}>
+                <input id="island-hover-delay" class="lume-range" data-island-hover-delay type="range" min="100" max="1000" step="50" value="${p.hoverDelayMs??300}" aria-valuetext="${delayLabel(p.hoverDelayMs??300)}" ${busy(state)?'disabled':''}>
                 <output for="island-hover-delay">${delayLabel(p.hoverDelayMs??300)}</output>
               </div>
             </div>
@@ -193,11 +193,12 @@ function islandHome(state) {
 export function islandPage(state,tab='settings') {
   state=releaseState(state);
   const p=state.dynamicIsland,disabled=busy(state);
-  const button=(action,label,inactive=false)=>`<button type="button" class="reset" data-action="dynamicIsland-${action}" ${inactive?'disabled':''}>${label}</button>`;
-  const preferences=
+  const button=(action,label,inactive=false)=>`<button type="button" class="reset lume-button" data-action="dynamicIsland-${action}" ${inactive?'disabled':''}>${label}</button>`;
+  const preferences=settingsGroup(
     `<div class="setting-row island-option"><label>${t('显示层级','Display layer')}</label>${settingsSelect('dynamicIsland-layer',t('显示层级','Display layer'),p.topmost?'above':'desktop',[
       ['desktop',t('桌面层','Desktop layer')],['above',t('应用上方','Above applications')]],disabled)}</div>`+
-    displayToggles().map(([action,key,label])=>`<div class="setting-row island-option"><label>${label}</label>${toggle(p[key],label,`dynamicIsland-${action}`,disabled)}</div>`).join('')+
+    displayToggles().map(([action,key,label])=>`<div class="setting-row island-option"><label>${label}</label>${toggle(p[key],label,`dynamicIsland-${action}`,disabled)}</div>`).join(''),
+    t('显示','Display'))+
     `<div class="reset-row">${button('reset',t('恢复默认设置','Restore defaults'),disabled)}</div>`;
   const details=
     `<div class="settings-details"><h3>${t('功能说明','About the island')}</h3><p>${t('胶囊固定在顶部中央，点击展开或收起；展开后鼠标离开几秒会自动收起。','The capsule stays centered at the top and expands or collapses when clicked; it collapses a few seconds after the pointer leaves.')}</p><p>${t('展开后点击其他任意位置即收起；右键胶囊可切换材质。','When expanded, clicking anywhere else collapses it; right-click the capsule to change the material.')}</p><p>${t('播放音乐时显示封面、歌曲、歌手、进度和节奏频谱，并提供切歌与播放控制。','When music is playing, it shows the cover, track, artist, progress and beat spectrum with playback controls.')}</p></div>`;
@@ -257,7 +258,7 @@ export function syncIslandControls(root,state) {
   }
   for(const [action,value] of [['toggle',p.enabled],...displayToggles().map(([a,key])=>[a,p[key]])]) {
     root.querySelectorAll(`[data-action="dynamicIsland-${action}"]`).forEach(button=>{
-      button.classList.toggle('checked',value);button.setAttribute('aria-checked',String(value));
+      button.setAttribute('aria-checked',String(value));
       syncBusy(button);
     });
   }

@@ -7,10 +7,8 @@
   min-height: 35px;
   display: block;
   color: rgba(255, 255, 255, 0.82);
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--lume-font-sans);
+  font-size: var(--lume-text-base);
   line-height: 22.001px;
   user-select: none;
   pointer-events: auto;
@@ -47,16 +45,14 @@
   color: rgba(255, 255, 255, 0.66);
   background: transparent;
   font: inherit;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, "Noto Sans", sans-serif;
+  font-family: var(--lume-font-sans);
   line-height: 22.001px;
   cursor: pointer;
   pointer-events: auto;
   -webkit-app-region: no-drag;
   transition:
-    opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
-    transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 180ms var(--lume-ease-out),
+    transform 180ms var(--lume-ease-out),
     background 120ms ease,
     color 120ms ease;
 }
@@ -142,12 +138,6 @@
   left: 4px;
   z-index: 2;
   width: 164px;
-  padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  background: rgba(24, 26, 30, 0.96);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
-  color: rgba(255, 255, 255, 0.9);
   -webkit-app-region: no-drag;
 }
 [data-lume-shared-titlebar] .lume-titlebar__account-name {
@@ -155,31 +145,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-}
-[data-lume-shared-titlebar] .lume-titlebar__account-command {
-  width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 6px;
-  color: rgba(255, 255, 255, 0.86);
-  background: transparent;
-  text-align: left;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-[data-lume-shared-titlebar] .lume-titlebar__account-command:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
+  font-size: var(--lume-text-sm);
 }
 [data-lume-shared-titlebar] [hidden] {
   display: none !important;
-}
-[data-lume-shared-titlebar] .lume-titlebar__account-command:focus-visible {
-  outline: 2px solid #65a8ff;
-  outline-offset: -2px;
 }
 [data-lume-shared-titlebar] [aria-disabled="true"] {
   opacity: 0.5;
@@ -201,11 +170,11 @@
   flex: 0 0 46px;
 }
 [data-lume-shared-titlebar] .lume-titlebar__login {
-  font-size: 12px;
+  font-size: var(--lume-text-sm);
   color: rgba(255, 255, 255, 0.72);
 }
 [data-lume-shared-titlebar] .lume-titlebar__launcher {
-  font-size: 14px;
+  font-size: var(--lume-text-base);
 }
 [data-lume-shared-titlebar] .lume-titlebar__music[data-active="true"] {
   color: #fff;
@@ -228,7 +197,7 @@
   height: 12px;
   color: currentColor;
   font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
-  font-size: 10px;
+  font-size: var(--lume-text-2xs);
   font-style: normal;
   font-weight: normal;
   line-height: 12px;

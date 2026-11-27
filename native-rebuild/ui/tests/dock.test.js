@@ -152,7 +152,7 @@ test('Dock settings place control center after running apps and omit launchpad c
   assert.equal([...settings.matchAll(/class="settings-group__body"/g)].length,5);
   assert.doesNotMatch(settings,/data-action="dock-reflection"/);
   for(const value of ['liquid-glass','frosted-glass','none'])
-    assert.ok(settings.includes(`data-dock-material="${value}" aria-pressed="${value==='frosted-glass'}"`));
+    assert.ok(settings.includes(`aria-selected="${value==='frosted-glass'}" data-select-value="${value}" data-select-owner="dock-material"`));
   assert.match(settings,/data-action="dock-reset"/);
   assert.doesNotMatch(settings,/id="dock-icon-scale"|data-dock-summary/);
   const runAt=settings.indexOf('data-action="dock-show-running"'),centerAt=settings.indexOf('data-action="dock-system-tray"');
@@ -307,11 +307,11 @@ test('Dock layout settings send validated values and keep their state',()=>{
   const page=dockPage(state);
   assert.match(page,/<h2>尺寸<\/h2>/);
   assert.match(page,/<h2>位置<\/h2>/);
-  assert.match(page,/data-dock-position="center" aria-pressed="false"/);
-  assert.match(page,/data-dock-position="left" aria-pressed="true"/);
-  assert.match(page,/data-dock-position="right" aria-pressed="false"/);
+  assert.match(page,/aria-selected="false" data-select-value="center" data-select-owner="dock-position-mode"/);
+  assert.match(page,/aria-selected="true" data-select-value="left" data-select-owner="dock-position-mode"/);
+  assert.match(page,/aria-selected="false" data-select-value="right" data-select-owner="dock-position-mode"/);
   assert.ok(page.indexOf('id="dock-icon-scale"')<page.indexOf('id="dock-icon-spacing"'));
-  assert.ok(page.indexOf('id="dock-icon-spacing"')<page.indexOf('data-dock-position="center"'));
+  assert.ok(page.indexOf('id="dock-icon-spacing"')<page.indexOf('id="dock-position-mode"'));
   assert.ok(page.indexOf('id="dock-position-offset"')<page.indexOf('id="dock-bottom-offset"'));
   assert.match(page,/data-dock-position-offset-row[^>]*>/);
   assert.match(page,/id="dock-bottom-offset"/);

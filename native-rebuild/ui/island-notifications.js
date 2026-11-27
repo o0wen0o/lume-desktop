@@ -17,7 +17,7 @@ const chevron='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5
 const icon=name=>'<span class="in-icon in-icon--'+name+'" aria-hidden="true"><img src="assets/notifications/'+name+'.png" alt="" width="40" height="40"></span>';
 const disabledAttr=value=>value?' disabled':'';
 function switchControl(key,label,p,disabled=false,small=false){
-  return '<button type="button" class="switch in-switch'+(small?' in-switch--small':'')+(p[key]?' checked':'')+'" role="switch" aria-label="'+h(label)+'" aria-checked="'+!!p[key]+'" data-island-notification-key="'+key+'"'+disabledAttr(disabled)+'><span></span></button>';
+  return '<button type="button" class="lume-switch'+(small?' lume-switch--sm':'')+'" role="switch" aria-label="'+h(label)+'" aria-checked="'+!!p[key]+'" data-island-notification-key="'+key+'"'+disabledAttr(disabled)+'></button>';
 }
 function moduleHead(title,subtitle){
   return '<header class="in-module__head"><div><h2>'+title+'</h2><p>'+subtitle+'</p></div></header>';
@@ -135,7 +135,7 @@ export function syncIslandNotifications(root,state){
   const p=preferenceOf(state),saving=busy(state);
   page.querySelectorAll('[data-island-notification-key]').forEach(control=>{
     const key=control.dataset.islandNotificationKey,inactive=saving||inactiveKey(key,p);
-    if(control.getAttribute('role')==='switch'){control.setAttribute('aria-checked',String(!!p[key]));control.classList.toggle('checked',!!p[key]);}
+    if(control.getAttribute('role')==='switch'){control.setAttribute('aria-checked',String(!!p[key]));}
     else {
       const pending=control.hasAttribute('data-notification-submitted');
       const editing=control.ownerDocument.activeElement===control&&control.hasAttribute('data-notification-editing');

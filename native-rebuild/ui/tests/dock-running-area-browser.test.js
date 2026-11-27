@@ -78,13 +78,14 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
           'the compact option row has no explanatory subtitle');
         const optionBox=await toggle.evaluate(button=>{const frame=getComputedStyle(button.closest('.settings-group__body'));
           return {radius:frame.borderRadius,background:frame.backgroundColor,checked:getComputedStyle(button).backgroundColor};});
-        assert.equal(optionBox.radius,'14px');
+        assert.equal(optionBox.radius,'16px');
         assert.equal(optionBox.background,'rgb(25, 27, 32)');
         assert.equal(optionBox.checked,'rgb(91, 123, 234)');
         const groups=await page.locator('[data-settings-scope="dock"] .settings-group__body').evaluateAll(boxes=>boxes.map(box=>
-          [...box.querySelectorAll('[data-action],[data-dock-material],[data-dock-summon-shortcut]')].map(control=>
-            control.dataset.action||control.dataset.dockMaterial||'shortcut')));
-        assert.deepEqual(groups,[['liquid-glass','frosted-glass','none'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],['dock-show-start-menu','dock-show-running','dock-system-tray','dock-always-on-top'],
+          [...box.querySelectorAll('[data-action],[data-select],[data-dock-summon-shortcut]')].map(control=>
+            control.dataset.action||control.dataset.select||'shortcut')));
+        assert.deepEqual(groups,[['dock-material'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],
+          ['dock-screen','dock-show-start-menu','dock-show-running','dock-running-style','dock-system-tray','dock-always-on-top'],
           ['shortcut','dock-summon-clear']]);
         const motion=page.locator('[data-action="dock-animation"]');
         const options=page.locator('[data-dock-animation-options]');
@@ -105,44 +106,47 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         }
         await motion.click();await page.evaluate(()=>runningAreaFixture.reply());
         assert.equal(await options.isVisible(),false);
+        // Choice settings are settingsSelect dropdowns: open the trigger, pick a row.
+        const pick=async(id,value)=>{
+          await page.locator('#'+id).click();
+          await page.locator(`[data-select-owner="${id}"][data-select-value="${value}"]`).click();
+        };
+        const picked=id=>page.locator(`[data-select-owner="${id}"][aria-selected="true"]`).getAttribute('data-select-value');
         const style=page.locator('[data-dock-running-style]');
-        const icons=style.getByRole('button',{name:language==='en'?'Icon':'图标',exact:true});
-        const preview=style.getByRole('button',{name:language==='en'?'Preview':'预览',exact:true});
-        assert.equal(await icons.getAttribute('aria-pressed'),'true');
+        assert.equal(await picked('dock-running-style'),'icon');
         assert.ok(await style.evaluate(row=>row.previousElementSibling.querySelector('[data-action="dock-show-running"]')!==null));
-        await preview.click();
+        await pick('dock-running-style','preview');
         assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|runningPreview|true');
         await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await preview.getAttribute('aria-pressed'),'true');
-        await icons.click();await page.evaluate(()=>runningAreaFixture.reply(true));
-        assert.equal(await preview.getAttribute('aria-pressed'),'true');
+        assert.equal(await picked('dock-running-style'),'preview');
+        await pick('dock-running-style','icon');await page.evaluate(()=>runningAreaFixture.reply(true));
+        assert.equal(await picked('dock-running-style'),'preview');
         const screens=page.locator('[data-dock-screens]');
-        assert.equal(await screens.locator('button').count(),3);
-        assert.equal(await screens.locator('..').locator('xpath=../..').locator('h2').textContent(),language==='en'?'Display':'显示');
-        await screens.locator('[data-dock-screen="2"]').click();
+        assert.equal(await screens.locator('[data-select-owner="dock-screen"]').count(),3);
+        assert.equal(await screens.locator('xpath=../..').locator('h2').textContent(),language==='en'?'Display':'显示');
+        await pick('dock-screen','2');
         assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|screen|2');
-        assert.equal(await screens.locator('[aria-pressed="true"]').getAttribute('data-dock-screen'),'1');
+        assert.equal(await picked('dock-screen'),'1');
         await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await screens.locator('[aria-pressed="true"]').getAttribute('data-dock-screen'),'2');
-        await screens.locator('[data-dock-screen="0"]').click();
+        assert.equal(await picked('dock-screen'),'2');
+        await pick('dock-screen','0');
         await page.evaluate(()=>runningAreaFixture.reply(true));
-        assert.equal(await screens.locator('[aria-pressed="true"]').getAttribute('data-dock-screen'),'2');
+        assert.equal(await picked('dock-screen'),'2');
         await page.evaluate(()=>{runningAreaFixture.state.screenCount=1;runningAreaFixture.snapshot();});
         assert.ok(await page.locator('[data-dock-screen-unavailable]').isVisible());
+        assert.equal(await screens.locator('[data-select-owner="dock-screen"]').count(),2,'the screen list follows the connected screens');
         await page.evaluate(()=>{runningAreaFixture.state.screenCount=2;runningAreaFixture.snapshot();});
-        await screens.locator('[data-dock-screen="0"]').click();await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await screens.locator('[aria-pressed="true"]').getAttribute('data-dock-screen'),'0');
-        const frosted=page.locator('[data-dock-material="frosted-glass"]');
+        await pick('dock-screen','0');await page.evaluate(()=>runningAreaFixture.reply());
+        assert.equal(await picked('dock-screen'),'0');
         assert.ok(await page.locator('.settings-group__body > .setting-row:visible:not(:has([data-setting-range]))').evaluateAll(rows=>rows.every(row=>{
           const [label,control]=row.children;
           const left=label.getBoundingClientRect(),right=control.getBoundingClientRect();
           return left.right<right.left&&Math.abs(left.top+left.height/2-right.top-right.height/2)<2;
         })),'labels and controls fit on opposite sides of every row');
-        assert.ok(await page.locator('[data-dock-material]').evaluateAll(buttons=>buttons.every(button=>button.scrollWidth<=button.clientWidth)));
-        await frosted.click();
+        await pick('dock-material','frosted-glass');
         assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|material|frosted-glass');
         await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await frosted.getAttribute('aria-pressed'),'true');
+        assert.equal(await picked('dock-material'),'frosted-glass');
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         const geometry=await toggle.evaluate(button=>{
           const row=button.closest('.setting-row'),next=row.nextElementSibling;
@@ -171,15 +175,16 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
 
         const dockTab=page.locator('[data-settings-scope="dock"] [data-tab="dock"]');
         await dockTab.click();
-        const edge=page.locator('#dock-edge'),edgeDropdown=edge.locator('..').getByRole('combobox');
-        assert.equal(await edge.inputValue(),'bottom');
+        assert.equal(await picked('dock-edge'),'bottom');
         const edgeNames=language==='en'?['Top','Bottom','Left','Right']:['顶部','底部','左侧','右侧'];
-        await edgeDropdown.click();
-        assert.deepEqual(await page.getByRole('option').allTextContents(),edgeNames.map(label=>label+'✓'));
+        await page.locator('#dock-edge').click();
+        assert.deepEqual(await page.getByRole('option').allTextContents(),edgeNames.map((label,index)=>label+(index===1?'✓':'')));
         await page.getByRole('option',{name:edgeNames[2]}).click();
         assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|edge|left');
         await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await edge.inputValue(),'left');
+        assert.equal(await picked('dock-edge'),'left');
+        assert.deepEqual(await page.locator('[data-select-owner="dock-position-mode"]').evaluateAll(options=>options.map(option=>option.firstChild.textContent)),
+          language==='en'?['Center','Upward offset','Downward offset']:['居中','上偏移','下偏移'],'position choices follow the edge');
         assert.equal(await page.locator('#dock-position-label').textContent(),language==='en'?'Vertical position':'垂直位置');
         await capture('left-edge');
         const reflection=page.locator('[data-action="dock-reflection"]');
@@ -230,7 +235,7 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         assert.equal(await toggle.getAttribute('aria-checked'),'false','new manager page restores persisted host value');
         assert.ok(await style.isHidden());
         await toggle.click();await page.evaluate(()=>runningAreaFixture.reply());
-        assert.equal(await preview.getAttribute('aria-pressed'),'true','restores style when re-enabled');
+        assert.equal(await picked('dock-running-style'),'preview','restores style when re-enabled');
         await toggle.click();await page.evaluate(()=>runningAreaFixture.reply());
         report.cases.push('catalog reopen and page reload preserve saved off');await capture('reopened-off');
 
@@ -251,7 +256,7 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         assert.equal(await toggle.getAttribute('aria-checked'),'true','native reset restores default on');
         await page.reload();await openSettings();
         assert.equal(await toggle.getAttribute('aria-checked'),'true');
-        assert.equal(await icons.getAttribute('aria-pressed'),'true');
+        assert.equal(await picked('dock-running-style'),'icon');
         report.cases.push('reset default survives new page');await capture('reset-on');
         await dockTab.click();assert.ok(await page.locator('#dock-reflection-ratio').isDisabled());
         assert.equal(await page.locator('#dock-reflection-ratio').inputValue(),'50');

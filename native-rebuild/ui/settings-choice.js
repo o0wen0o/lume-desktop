@@ -66,7 +66,7 @@ export function mountSettingsChoice(root) {
     queueMicrotask(()=>{queued=false;refresh();});
   }
   function optionButton(value,label,selected,attribute) {
-    const button=doc.createElement('button');button.type='button';button.className='settings-choice__option';
+    const button=doc.createElement('button');button.type='button';button.className='settings-choice__option lume-menu__item';
     button.setAttribute('role','option');button.setAttribute('aria-selected',String(selected));
     button.setAttribute(attribute,value);button.tabIndex=selected?0:-1;
     const text=doc.createElement('span'),mark=doc.createElement('span');text.textContent=label;
@@ -102,8 +102,7 @@ export function mountSettingsChoice(root) {
     refresh();if(unavailable(entry.source)||!visible(entry.source))return;
     close();
     const {source,trigger,time}=entry,popup=doc.createElement('div'),labels=words(source);
-    popup.className='settings-choice-popup'+(time?' settings-choice-popup--time':'')+
-      (trigger.closest('.settings--sidebar, .DesktopBeautyLayout')?' settings-choice-popup--desktop-beauty':'');
+    popup.className='settings-choice-popup lume-menu'+(time?' settings-choice-popup--time':'');
     popup.id=trigger.getAttribute('aria-controls');popup.dataset.settingsChoicePopup=time?'time':'select';
     popup.setAttribute('role',time?'dialog':'listbox');popup.setAttribute('aria-label',labelOf(source)||labels.time);
     active={entry,popup,value:source.value,draft:/^\d{2}:\d{2}$/.test(source.value)?source.value:'00:00'};
@@ -118,7 +117,7 @@ export function mountSettingsChoice(root) {
         column.append(heading,list);columns.append(column);
       }
       const actions=doc.createElement('div');actions.className='settings-choice__actions';
-      for(const key of ['cancel','apply']){const button=doc.createElement('button');button.type='button';button.setAttribute('data-settings-choice-'+key,'');button.textContent=labels[key];actions.append(button);}
+      for(const key of ['cancel','apply']){const button=doc.createElement('button');button.type='button';button.className='lume-button'+(key==='apply'?' lume-button--primary':'');button.setAttribute('data-settings-choice-'+key,'');button.textContent=labels[key];actions.append(button);}
       popup.append(columns,actions);
     } else {
       for(const option of source.options) {

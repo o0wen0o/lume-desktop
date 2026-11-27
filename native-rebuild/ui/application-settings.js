@@ -150,20 +150,20 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     ${settingsRange('application-interface-scale','缩放比例',75,50,75,'%',true,'app-settings','interfaceScale')}</div>
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="balancedMode"></div>
     <p class="application-settings__description" data-settings-text="balancedDescription"></p><label class="application-settings__switch-row">
-    <input type="checkbox" role="switch" data-setting="balancedMode"><span data-settings-text="balancedMode"></span></label></div>
+    <input class="lume-switch" type="checkbox" role="switch" data-setting="balancedMode"><span data-settings-text="balancedMode"></span></label></div>
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="dataFolder"></div>
     <p class="application-settings__description" data-settings-text="dataFolderDescription"></p>
     <div class="application-settings__path-row"><code class="application-settings__path" data-settings-path="data">—</code>
-    <button type="button" class="application-settings__path-button" data-settings-action="chooseDataDirectory" data-settings-text="changeFolder"></button></div></div>
+    <button type="button" class="lume-button lume-button--lg" data-settings-action="chooseDataDirectory" data-settings-text="changeFolder"></button></div></div>
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="wallpaperFolder"></div>
     <p class="application-settings__description" data-settings-text="wallpaperFolderDescription"></p>
     <div class="application-settings__path-row"><code class="application-settings__path" data-settings-path="wallpaper">—</code>
-    <button type="button" class="application-settings__path-button" data-settings-action="chooseWallpaperDirectory" data-settings-text="changeFolder"></button></div></div></div></div>
+    <button type="button" class="lume-button lume-button--lg" data-settings-action="chooseWallpaperDirectory" data-settings-text="changeFolder"></button></div></div></div></div>
     <div class="application-settings__panel" data-settings-panel="user" hidden><div data-account-host></div></div>
     <div class="application-settings__panel" data-settings-panel="autostart" hidden><div class="application-settings__field">
     <div class="application-settings__label" data-settings-text="autostartLabel"></div>
     <p class="application-settings__description" data-settings-text="autostartDescription"></p><label class="application-settings__switch-row">
-    <input type="checkbox" role="switch" data-setting="autostart"><span data-settings-text="autostartLabel"></span></label></div></div>
+    <input class="lume-switch" type="checkbox" role="switch" data-setting="autostart"><span data-settings-text="autostartLabel"></span></label></div></div>
     <div class="application-settings__panel application-settings__diagnostics" data-settings-panel="support" hidden>
     <div class="application-settings__diagnostics-intro"><div class="application-settings__label" data-settings-text="support"></div>
     <p class="application-settings__description" data-settings-text="supportDescription"></p>
@@ -172,9 +172,9 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <label class="application-settings__field"><span class="application-settings__label" data-settings-text="supportNote"></span>
     <textarea data-support-note data-settings-placeholder="supportNotePlaceholder" rows="4" maxlength="1000"></textarea></label></div>
     <div class="application-settings__diagnostics-actions">
-    <button type="button" data-support-action="create"><span class="application-settings__glyph" aria-hidden="true">&#xE896;</span><span data-settings-text="supportCreate"></span></button>
-    <button type="button" data-support-action="copy"><span class="application-settings__glyph" aria-hidden="true">&#xE8C8;</span><span data-settings-text="supportCopy"></span></button>
-    <button type="button" data-support-action="open-logs"><span class="application-settings__glyph" aria-hidden="true">&#xE838;</span><span data-settings-text="supportLogs"></span></button></div>
+    <button type="button" class="lume-button lume-button--lg lume-button--primary" data-support-action="create"><span class="application-settings__glyph" aria-hidden="true">&#xE896;</span><span data-settings-text="supportCreate"></span></button>
+    <button type="button" class="lume-button lume-button--lg" data-support-action="copy"><span class="application-settings__glyph" aria-hidden="true">&#xE8C8;</span><span data-settings-text="supportCopy"></span></button>
+    <button type="button" class="lume-button lume-button--lg" data-support-action="open-logs"><span class="application-settings__glyph" aria-hidden="true">&#xE838;</span><span data-settings-text="supportLogs"></span></button></div>
     <p class="application-settings__diagnostics-events" data-support-status role="status"></p>
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="supportChecks"></div>
     <div class="application-settings__diagnostics-evidence" data-support-checks></div></div>
@@ -188,9 +188,9 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <label class="application-settings__field"><span class="application-settings__label" data-settings-text="diagnosticSummary"></span>
     <textarea data-diagnostic-field="summary" data-settings-placeholder="diagnosticSummaryPlaceholder" rows="4" maxlength="240"></textarea></label></div>
     <div class="application-settings__diagnostics-actions">
-    <button type="button" data-diagnostic-action="copy"><span class="application-settings__glyph" aria-hidden="true">&#xE8C8;</span><span data-settings-text="diagnosticCopy"></span></button>
-    <button type="button" data-diagnostic-action="export"><span class="application-settings__glyph" aria-hidden="true">&#xE896;</span><span data-settings-text="diagnosticExport"></span></button>
-    <button type="button" data-diagnostic-action="clear"><span class="application-settings__glyph" aria-hidden="true">&#xE74D;</span><span data-settings-text="diagnosticClear"></span></button></div>
+    <button type="button" class="lume-button lume-button--lg lume-button--primary" data-diagnostic-action="copy"><span class="application-settings__glyph" aria-hidden="true">&#xE8C8;</span><span data-settings-text="diagnosticCopy"></span></button>
+    <button type="button" class="lume-button lume-button--lg" data-diagnostic-action="export"><span class="application-settings__glyph" aria-hidden="true">&#xE896;</span><span data-settings-text="diagnosticExport"></span></button>
+    <button type="button" class="lume-button lume-button--lg lume-button--danger" data-diagnostic-action="clear"><span class="application-settings__glyph" aria-hidden="true">&#xE74D;</span><span data-settings-text="diagnosticClear"></span></button></div>
     <p class="application-settings__diagnostics-events" data-diagnostic-events></p>
     <p class="application-settings__diagnostics-events" data-diagnostic-native></p>
     <p class="application-settings__diagnostics-events" data-diagnostic-mismatches></p>
@@ -200,7 +200,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__panel application-settings__about" data-settings-panel="about" hidden>
     <div class="application-settings__brand"><div class="application-settings__logo">${LUME_LOGO}</div><div class="application-settings__brand-name">LumeDesktop</div>
     <div class="application-settings__version"><span data-settings-text="version"></span> 1.1.4</div>
-    <div class="application-settings__update-actions">${['checkUpdate','downloadUpdate','installUpdate'].map(action=>`<button type="button" data-settings-action="${action}">${action==='checkUpdate'?REFRESH_ICON:`<span class="application-settings__glyph" aria-hidden="true">${action==='downloadUpdate'?'&#xE896;':'&#xE74E;'}</span>`}<span data-settings-text="${action}"></span></button>`).join('')}</div>
+    <div class="application-settings__update-actions">${['checkUpdate','downloadUpdate','installUpdate'].map(action=>`<button type="button" class="lume-button lume-button--lg lume-button--primary" data-settings-action="${action}">${action==='checkUpdate'?REFRESH_ICON:`<span class="application-settings__glyph" aria-hidden="true">${action==='downloadUpdate'?'&#xE896;':'&#xE74E;'}</span>`}<span data-settings-text="${action}"></span></button>`).join('')}</div>
     <div data-update-status role="status" aria-live="polite"></div><progress data-update-progress max="100" hidden></progress></div>
     <div class="application-settings__copyright">Copyright 2026 LumeDesktop · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;

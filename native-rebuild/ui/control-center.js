@@ -1,7 +1,7 @@
 // Lume control center (control-center.html), opened from the Dock. The native
 // window (platform/windows/control_center) runs every system call and sends
 // the state; the page only renders it and asks for changes.
-import {escapeHTML as h} from './dom.js';
+import {escapeHTML as h,syncRangeProgress} from './dom.js';
 import {setLanguage,t} from './localization.js';
 
 const webview=globalThis.chrome?.webview;
@@ -68,13 +68,13 @@ function picker(key,label,choices,current){
   const chosen=choices.find(item=>item.id===current)||choices[0];
   return `<div class="cc-picker${openPicker===key?' is-open':''}" data-cc-picker="${key}">
     <button type="button" data-cc-open="${key}" aria-haspopup="menu" aria-expanded="${openPicker===key}" title="${h(chosen.name)}"><span>${h(label)} · ${h(chosen.name)}</span>${icon.chevron}</button>
-    <div class="cc-menu" role="menu">${choices.map(item=>`<button type="button" role="menuitemradio" data-cc-choose="${key}" data-id="${h(item.id)}" aria-checked="${item.id===chosen.id}">${icon.check}<span>${h(item.name)}</span></button>`).join('')}</div></div>`;
+    <div class="cc-menu lume-menu" role="menu">${choices.map(item=>`<button type="button" class="lume-menu__item" role="menuitemradio" data-cc-choose="${key}" data-id="${h(item.id)}" aria-checked="${item.id===chosen.id}">${icon.check}<span>${h(item.name)}</span></button>`).join('')}</div></div>`;
 }
 function slider(key,level,glyph,muted,available,missing){
   if(!available)return `<div class="cc-unavailable">${glyph}<span>${h(missing)}</span></div>`;
   return `<div class="cc-slider${muted?' is-muted':''}" data-cc-slider="${key}">
-    ${key==='volume'?`<button type="button" class="cc-icon" data-cc-mute aria-label="${muted?t('取消静音','Unmute'):t('静音','Mute')}">${muted?icon.muted:icon.volume}</button>`:`<span class="cc-icon is-static">${glyph}</span>`}
-    <input class="cc-range" type="range" min="0" max="100" step="1" value="${level}" data-cc-range="${key}" aria-label="${key==='volume'?t('音量','Volume'):t('亮度','Brightness')}" style="--p:${level}%">
+    ${key==='volume'?`<button type="button" class="lume-icon-button lume-icon-button--sm" data-cc-mute aria-label="${muted?t('取消静音','Unmute'):t('静音','Mute')}">${muted?icon.muted:icon.volume}</button>`:`<span class="cc-icon">${glyph}</span>`}
+    <input class="lume-range" type="range" min="0" max="100" step="1" value="${level}" data-cc-range="${key}" aria-label="${key==='volume'?t('音量','Volume'):t('亮度','Brightness')}" style="--range-progress:${level}%">
     <output>${level}%</output></div>`;
 }
 function mainPage(s){
@@ -89,7 +89,7 @@ function mainPage(s){
   const pickers=[picker('output',t('输出','Output'),s.audio.outputs,s.audio.output),picker('display',t('亮度','Brightness'),s.brightness.displays,s.brightness.display)].filter(Boolean);
   return `<header class="cc-head"><h1>${t('控制中心','Control center')}</h1>
       <div class="cc-chip" title="${h(network[1])}">${network[0]}<span>${h(network[1])}</span></div>${battery}
-      <button type="button" class="cc-icon" data-cc-settings="home" aria-label="${t('Windows 设置','Windows Settings')}">${icon.gear}</button></header>
+      <button type="button" class="lume-icon-button" data-cc-settings="home" aria-label="${t('Windows 设置','Windows Settings')}">${icon.gear}</button></header>
     <div class="cc-grid">
       ${tile('wifi','Wi-Fi',wifiSub,wifiOn&&s.wifi.available,s.wifi.available,icon.wifi,true)}
       ${tile('bluetooth',t('蓝牙','Bluetooth'),btSub,btOn&&s.bluetooth.available,s.bluetooth.available,icon.bluetooth,true)}
@@ -104,8 +104,8 @@ function mainPage(s){
 
 // --- list pages ----------------------------------------------------------------
 function detailHead(key,title,on){
-  return `<header class="cc-detail-head"><button type="button" class="cc-icon" data-cc-back aria-label="${t('返回','Back')}">${icon.back}</button>
-    <h2>${h(title)}</h2><button type="button" class="cc-switch${on?' is-on':''}" data-cc-power="${key}" role="switch" aria-checked="${on}" aria-label="${h(title)}"></button></header>`;
+  return `<header class="cc-detail-head"><button type="button" class="lume-icon-button" data-cc-back aria-label="${t('返回','Back')}">${icon.back}</button>
+    <h2>${h(title)}</h2><button type="button" class="lume-switch" data-cc-power="${key}" role="switch" aria-checked="${on}" aria-label="${h(title)}"></button></header>`;
 }
 function joinNote(join,ssid){
   if(!join||join.ssid!==ssid)return '';
@@ -121,10 +121,10 @@ function wifiPage(s){
     const sub=n.connected?(n.secured?t('已连接，安全','Connected, secured'):t('已连接','Connected')):join?.status==='started'?t('正在连接…','Connecting…'):n.secured?t('安全','Secured'):t('开放','Open');
     let action='';
     if(open){
-      if(n.connected)action=`<div class="cc-row__actions${justExpanded?' is-new':''}"><button type="button" class="cc-button" data-cc-disconnect>${t('断开连接','Disconnect')}</button></div>`;
+      if(n.connected)action=`<div class="cc-row__actions${justExpanded?' is-new':''}"><button type="button" class="lume-button" data-cc-disconnect>${t('断开连接','Disconnect')}</button></div>`;
       else if(n.secured&&!n.known)action=`<div class="cc-row__actions${justExpanded?' is-new':''}"><input class="cc-input" type="password" data-cc-password placeholder="${t('输入网络安全密钥','Enter the network security key')}" value="${h(password)}" maxlength="63" autocomplete="off">
-        <button type="button" class="cc-button is-primary" data-cc-connect="${h(n.ssid)}">${t('连接','Connect')}</button></div>${joinNote(s.join,n.ssid)}`;
-      else action=`<div class="cc-row__actions${justExpanded?' is-new':''}"><button type="button" class="cc-button is-primary" data-cc-connect="${h(n.ssid)}">${t('连接','Connect')}</button></div>${joinNote(s.join,n.ssid)}`;
+        <button type="button" class="lume-button lume-button--primary" data-cc-connect="${h(n.ssid)}">${t('连接','Connect')}</button></div>${joinNote(s.join,n.ssid)}`;
+      else action=`<div class="cc-row__actions${justExpanded?' is-new':''}"><button type="button" class="lume-button lume-button--primary" data-cc-connect="${h(n.ssid)}">${t('连接','Connect')}</button></div>${joinNote(s.join,n.ssid)}`;
       if(join?.status==='unsupported')action+=`<button type="button" class="cc-link" data-cc-settings="wifi-more">${t('打开 Wi-Fi 设置','Open Wi-Fi settings')}</button>`;
     }
     return `<li class="cc-row${n.connected?' is-connected':''}${open?' is-open':''}"><button type="button" class="cc-row__main" data-cc-network="${h(n.ssid)}" aria-expanded="${open}">
@@ -133,7 +133,7 @@ function wifiPage(s){
   const body=!on?`<p class="cc-empty">${t('Wi-Fi 已关闭','Wi-Fi is off')}</p>`:s.networks?(rows?`<ul class="cc-list">${rows}</ul>`:`<p class="cc-empty">${t('附近没有找到网络','No networks found nearby')}</p>`):`<p class="cc-empty">${t('正在搜索网络…','Looking for networks…')}</p>`;
   return `${detailHead('wifi','Wi-Fi',on)}${body}
     <footer class="cc-detail-foot"><button type="button" class="cc-link" data-cc-settings="wifi-more">${t('更多 Wi-Fi 设置','More Wi-Fi settings')}</button>
-      <button type="button" class="cc-icon" data-cc-scan aria-label="${t('刷新','Refresh')}">${icon.refresh}</button></footer>`;
+      <button type="button" class="lume-icon-button" data-cc-scan aria-label="${t('刷新','Refresh')}">${icon.refresh}</button></footer>`;
 }
 function bluetoothPage(s){
   const on=valueOf('bluetooth',s.bluetooth.on);
@@ -174,7 +174,6 @@ function syncNode(current,next){
 function render(){
   if(!state)return;
   const s=state;
-  document.documentElement.style.setProperty('--accent',/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:'#0067c0');
   if(view==='wifi'&&!s.wifi.available||view==='bluetooth'&&!s.bluetooth.available)view='main';
   const focusPassword=document.activeElement?.matches?.('[data-cc-password]');
   const nextMarkup=`<div class="cc-page cc-page--${view}">${view==='wifi'?wifiPage(s):view==='bluetooth'?bluetoothPage(s):mainPage(s)}</div>`;
@@ -246,7 +245,7 @@ root.addEventListener('input',event=>{
   if(event.target.matches('[data-cc-password]')){password=event.target.value;typing=true;return;}
   const range=event.target.closest('[data-cc-range]');if(!range)return;
   const key=range.dataset.ccRange,value=Number(range.value);dragging=key;
-  range.style.setProperty('--p',value+'%');range.parentElement.querySelector('output').textContent=value+'%';
+  syncRangeProgress(range);range.parentElement.querySelector('output').textContent=value+'%';
   hold(key,value,1500);post('set',{key,value});
   if(key==='volume'&&value>0&&state.audio.muted){hold('mute',false);}
 });

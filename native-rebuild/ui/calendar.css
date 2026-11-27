@@ -11,16 +11,16 @@
   padding: 4px 10px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .22);
-  border-radius: 4px;
+  border-radius: var(--lume-radius-xs);
   color: rgba(255, 255, 255, .85);
   background: transparent;
   cursor: pointer;
 }
 .calendar-color-control:focus-visible {
-  border-color: #177ddc;
-  box-shadow: 0 0 0 2px rgba(23, 125, 220, .2);
+  border-color: var(--lume-accent);
+  box-shadow: 0 0 0 2px rgb(var(--lume-accent-rgb) / .2);
 }
-.calendar-color-value { font-size: 14px; font-variant-numeric: tabular-nums; }
+.calendar-color-value { font-size: var(--lume-text-base); font-variant-numeric: tabular-nums; }
 .calendar-color-swatch {
   box-sizing: border-box;
   width: 28px;
@@ -30,4 +30,4 @@
   border-radius: 50%;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 2px 10px rgba(0, 0, 0, .35);
 }
-.calendar-stage-note { font-size: 12px; line-height: 1.7; color: rgba(255,255,255,.48); }
+.calendar-stage-note { font-size: var(--lume-text-sm); line-height: 1.7; color: rgba(255,255,255,.48); }

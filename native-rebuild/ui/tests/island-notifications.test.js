@@ -148,7 +148,7 @@ test('direct opt-in failure cannot claim reception and unrelated children stay u
   assert.equal(state.islandNotificationsStatus,'error');assert.equal(state.islandNotifications.receiving,false);
   state=reduce(state,{type:'host',message:snapshot({messagesQQ:true},{runtime:runtime({qq:'access-required'}),result:'applied',saved:true,loaded:'loaded',revision:2})});
   assert.equal(state.islandNotifications.preferences.messagesQQ,true);assert.equal(state.islandNotifications.receiving,false);
-  assert.match(islandPage(state,'notifications'),/data-island-notification-key="waterEnabled"><span/);
+  assert.match(islandPage(state,'notifications'),/data-island-notification-key="waterEnabled"><\/button>/);
 });
 test('notification pages omit permission controls and ignore stale access clicks',()=>{
   let state=reduce(initialState(),{type:'host',message:snapshot({messagesQQ:true},{runtime:runtime({qq:'access-required'})})});

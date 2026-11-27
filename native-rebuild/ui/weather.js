@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './dom.js';
-import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
 export const weatherCities=[['auto','自动定位'],['beijing','北京'],['shanghai','上海'],['guangzhou','广州'],
@@ -33,7 +33,7 @@ export function weatherPage(state,tab='settings') {
   const disabled=state.weatherStatus==='saving',p=state.weather;
   const body=tab==='settings'?
     `<div class="setting-row"><label for="weather-material">${t('材质设置','Material')}</label>${settingsSelect('weather-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
-    `<div class="reset-row"><button class="reset" data-action="weather-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>`:
+    resetRow('weather-reset',disabled):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3><p>${h(description)}</p><p>${t('组件可拖动、调整大小或锁定，位置随拖动保存。右键菜单或 F5 可刷新天气。退出 Lume 时组件一同关闭。','Drag, resize or lock the widget. Its position is saved when dragged. Refresh weather with the context menu or F5. The widget closes when you exit Lume.')}</p>`+
     `</div>`;
   return settingsFrame({title:t('天气','Weather'),description,tab,body,status:weatherStatus(state),error:state.weatherStatus==='error',scope:'weather'});
@@ -41,7 +41,6 @@ export function weatherPage(state,tab='settings') {
 export function syncWeatherControls(root,state) {
   const disabled=state.weatherStatus==='saving';
   root.querySelectorAll('[data-action="weather-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.weather.enabled);
     button.setAttribute('aria-checked',String(state.weather.enabled));button.disabled=disabled;
   });
   syncSettingsSelect(root,'weather-material',state.weather.material,materials(),disabled);

@@ -1,5 +1,5 @@
 import {escapeHTML as h,toggle} from './dom.js';
-import {settingsFrame,settingsGroup,syncSettingsControlBusy,glassMaterialOptions} from './settings-frame.js';
+import {resetRow,settingsFrame,settingsGroup,settingsSelect,syncSettingsControlBusy,syncSettingsSelect,glassMaterialOptions} from './settings-frame.js';
 import {t} from './localization.js';
 import {settingsRange,syncSettingsRange} from './settings-range.js';
 import {shortcutFromEvent,shortcutLabel,validRadialShortcut} from './radial.js';
@@ -185,15 +185,20 @@ export function dockNotice(state,{previousStatus,hasInlineStatus=false}={}) {
   return null;
 }
 
-function screenButtons(dock,disabled) {
-  const ids=Array.from({length:dock.screenCount??1},(_,index)=>index+1);
-  return [...ids,0].map(id=>`<button type="button" data-dock-screen="${id}" aria-pressed="${(dock.screen??1)===id}" ${disabled?'disabled':''}>${id?t('屏幕','Screen')+' '+id:t('全部屏幕','All screens')}</button>`).join('');
-}
+// Choice settings are dropdowns (settingsSelect) like every other component
+// page; option values are strings, so the screen number is stringified.
+const screenOptions=dock=>[...Array.from({length:dock.screenCount??1},(_,index)=>[String(index+1),t('屏幕','Screen')+' '+(index+1)]),
+  ['0',t('全部屏幕','All screens')]];
+const screenLabel=()=>t('显示策略','Display policy');
+const screenSelect=(dock,disabled)=>settingsSelect('dock-screen',screenLabel(),String(dock.screen??1),screenOptions(dock),disabled);
+const runningStyles=()=>[['icon',t('图标','Icon')],['preview',t('预览','Preview')]];
+const runningStyle=dock=>(dock.runningPreview??false)?'preview':'icon';
 const disconnected=dock=>(dock.screen??1)>(dock.screenCount??1);
 const dockEdges=()=>[['top',t('顶部','Top')],['bottom',t('底部','Bottom')],['left',t('左侧','Left')],['right',t('右侧','Right')]];
 const verticalDock=edge=>edge==='left'||edge==='right';
 const positionLabels=edge=>verticalDock(edge)?[t('垂直位置','Vertical position'),t('上偏移','Upward offset'),t('下偏移','Downward offset')]:
   [t('水平位置','Horizontal position'),t('左偏移','Left offset'),t('右偏移','Right offset')];
+const positionOptions=edge=>{const [,first,last]=positionLabels(edge);return [['center',t('居中','Center')],['left',first],['right',last]];};
 const edgeOffsetLabel=edge=>edge==='bottom'?t('距底部上移','Raise from bottom'):t('距屏幕边缘','Distance from edge');
 
 export function dockPage(state,tab='dock') {
@@ -201,7 +206,7 @@ export function dockPage(state,tab='dock') {
   if(!['dock','settings','details'].includes(tab))tab='dock';
   const title=t('Dock栏美化','Dock');
   const description=t('启动台与常用应用','Launchpad and favourite apps');
-  const disabled=busy(state),resetLabel=t('恢复默认','Restore defaults');
+  const disabled=busy(state);
   const reflectionLabel=t('图标倒影','Icon reflection'),reflectionDisabled=disabled||!state.dock.reflection;
   const materialLabel=t('材质设置','Material settings');
   const launchpadLabel=t('启用启动台','Enable launchpad');
@@ -210,36 +215,33 @@ export function dockPage(state,tab='dock') {
   const appearance=rows=>settingsGroup(rows,t('尺寸','Size'));
   const positionMode=state.dock.positionMode??'center';
   const edge=state.dock.edge??'bottom';
-  const [positionLabel,firstOffset,lastOffset]=positionLabels(edge);
-  const positionOptions=[['center',t('居中','Center')],['left',firstOffset],['right',lastOffset]];
+  const [positionLabel]=positionLabels(edge);
+  const edgeLabel=t('Dock栏位置','Dock position'),runningStyleLabel=t('显示方式','Display style');
   const body=tab==='dock'?
     appearance(`<div class="setting-row">${rangeControl('dock-icon-scale',t('图标大小','Icon size'),state.dock.iconScale,50,120,'%',disabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-icon-spacing',t('图标间距','Icon spacing'),state.dock.iconSpacing??10,4,24,' px',disabled)}</div>`)+
-    settingsGroup(`<div class="setting-row"><label for="dock-edge">${t('Dock栏位置','Dock position')}</label><select id="dock-edge" aria-label="${t('Dock栏位置','Dock position')}" ${disabled?'disabled':''}>${dockEdges().map(([value,label])=>`<option value="${value}" ${edge===value?'selected':''}>${label}</option>`).join('')}</select></div>`+
-    `<div class="setting-row dock-position-row"><span class="setting-row__label" id="dock-position-label">${positionLabel}</span><div class="island-appearance__segments" id="dock-position-mode" role="group" aria-labelledby="dock-position-label">${positionOptions.map(([value,label])=>
-      `<button type="button" data-dock-position="${value}" aria-pressed="${positionMode===value}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></div>`+
+    settingsGroup(`<div class="setting-row"><label>${edgeLabel}</label>${settingsSelect('dock-edge',edgeLabel,edge,dockEdges(),disabled)}</div>`+
+    `<div class="setting-row"><label id="dock-position-label">${positionLabel}</label>${settingsSelect('dock-position-mode',positionLabel,positionMode,positionOptions(edge),disabled)}</div>`+
     `<div class="setting-row" data-dock-position-offset-row${positionMode==='center'?' hidden':''}>${rangeControl('dock-position-offset',t('偏移量','Offset'),state.dock.positionOffset??0,0,50,'%',disabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-bottom-offset',edgeOffsetLabel(edge),state.dock.bottomOffset??0,0,160,' px',disabled)}</div>`,t('位置','Position'))+
     settingsGroup(`<div class="setting-row"><label>${reflectionLabel}</label>${toggle(state.dock.reflection,reflectionLabel,'dock-reflection',disabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-reflection-ratio',t('倒影比例','Reflection ratio'),state.dock.reflectionRatio??dockReflectionDefaults.reflectionRatio,0,100,'%',reflectionDisabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-reflection-transparency',t('透明度比例','Transparency'),state.dock.reflectionTransparency??dockReflectionDefaults.reflectionTransparency,0,100,'%',reflectionDisabled)}</div>`,reflectionLabel):
     tab==='settings'?
-    settingsGroup(`<div class="setting-row dock-material-row"><span class="setting-row__label" id="dock-material-label">${materialLabel}</span><div class="island-appearance__segments" id="dock-material" role="group" aria-labelledby="dock-material-label">${materials().map(([value,label])=>
-      `<button type="button" data-dock-material="${value}" aria-pressed="${state.dock.material===value}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></div>`,t('材质','Material'))+
+    settingsGroup(`<div class="setting-row"><label>${materialLabel}</label>${settingsSelect('dock-material',materialLabel,state.dock.material,materials(),disabled)}</div>`,t('材质','Material'))+
     animationGroup(state.dock,disabled)+
     settingsGroup(`<div class="setting-row"><label>${launchpadLabel}</label>${toggle(launchpadEnabled,launchpadLabel,'dock-launchpad-enabled',disabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-launchpad-scale',t('启动台大小','Launchpad size'),state.dock.launchpadScale??100,60,140,'%',launchpadDisabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-launchpad-icon-scale',t('启动台图标大小','Launchpad icon size'),state.dock.launchpadIconScale??100,50,120,'%',launchpadDisabled)}</div>`,t('启动台','Launchpad'))+
-    settingsGroup(`<div class="setting-row dock-display-row"><span id="dock-screen-label">${t('显示策略','Display policy')}</span><div class="island-appearance__segments" role="group" aria-labelledby="dock-screen-label" data-dock-screens="${state.dock.screenCount??1}">${screenButtons(state.dock,disabled)}</div></div>`+
+    settingsGroup(`<div class="setting-row" data-dock-screens="${state.dock.screenCount??1}"><label id="dock-screen-label">${screenLabel()}</label>${screenSelect(state.dock,disabled)}</div>`+
     `<p data-dock-screen-unavailable ${disconnected(state.dock)?'':'hidden'}>${t('所选屏幕未连接，暂在主屏显示','The selected screen is disconnected. Showing on the primary screen for now.')}</p>`+
     `<div class="setting-row"><label>${t('开始菜单','Start menu')}</label>${toggle(state.dock.showStartMenu??true,t('开始菜单','Start menu'),'dock-show-start-menu',disabled)}</div>`+
     `<div class="setting-row"><label>${t('运行区','Running apps')}</label>${toggle(state.dock.showRunning??true,t('运行区','Running apps'),'dock-show-running',disabled)}</div>`+
-    `<div class="setting-row dock-display-row" data-dock-running-style${state.dock.showRunning===false?' hidden':''}><span id="dock-running-style-label">${t('显示方式','Display style')}</span><div class="island-appearance__segments" role="group" aria-labelledby="dock-running-style-label">${[[false,t('图标','Icon')],[true,t('预览','Preview')]].map(([preview,label])=>
-      `<button type="button" data-dock-running-preview="${preview}" aria-pressed="${preview===(state.dock.runningPreview??false)}" ${disabled?'disabled':''}>${label}</button>`).join('')}</div></div>`+
+    `<div class="setting-row" data-dock-running-style${state.dock.showRunning===false?' hidden':''}><label>${runningStyleLabel}</label>${settingsSelect('dock-running-style',runningStyleLabel,runningStyle(state.dock),runningStyles(),disabled||state.dock.showRunning===false)}</div>`+
     (systemTrayAvailable?`<div class="setting-row"><label>${t('控制中心','Control center')}</label>${toggle(state.dock.systemTray,t('控制中心','Control center'),'dock-system-tray',disabled)}</div>`:'')+
     `<div class="setting-row"><label>${t('始终置顶','Always on top')}</label>${toggle(state.dock.alwaysOnTop??false,t('始终置顶','Always on top'),'dock-always-on-top',disabled)}</div>`,t('显示','Display'))+
     settingsGroup(summonShortcutRow(state),t('Dock 快捷键','Dock shortcut'))+
-    `<div class="reset-row"><button type="button" class="reset" data-action="dock-reset" title="${h(resetLabel)}" ${disabled?'disabled':''}>${resetLabel}</button></div>`:
+    resetRow('dock-reset',disabled,{title:true}):
     `<div class="settings-details"><h3>${t('功能说明','About the Dock')}</h3>`+
     `<p>${t('启动台显示桌面上的图标（桌面本身不变），可以搜索，也可以用“添加”加入文件和文件夹。将运行区图标拖过分隔线，松开即可固定到应用区的对应位置。也可以右键固定或移除图标。','The launchpad shows your desktop icons (the desktop itself is unchanged); search them or use Add for files and folders. Drag a running app across the divider and drop it where you want to pin it. You can also right-click to pin or unpin.')}</p></div>`;
   return settingsFrame({title,description,tab,body,status:dockStatus(state),error:state.dockStatus==='error',
@@ -250,46 +252,35 @@ export function dockPage(state,tab='dock') {
 export function syncDockControls(root,state) {
   const disabled=busy(state);
   root.querySelectorAll('[data-action="dock-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.dock.enabled);
     button.setAttribute('aria-checked',String(state.dock.enabled));button.disabled=disabled;
     button.title=t('Dock栏美化','Dock');
   });
-  root.querySelectorAll('[data-dock-material]').forEach(button=>{
-    button.setAttribute('aria-pressed',String(button.dataset.dockMaterial===state.dock.material));
-    syncSettingsControlBusy(button,disabled);
-  });
+  syncSettingsSelect(root,'dock-material',state.dock.material,materials(),disabled,true);
   const style=root.querySelector('[data-dock-running-style]');
   if(style){
     style.hidden=state.dock.showRunning===false;
-    style.querySelectorAll('[data-dock-running-preview]').forEach(button=>{
-      button.setAttribute('aria-pressed',String((button.dataset.dockRunningPreview==='true')===(state.dock.runningPreview??false)));
-      syncSettingsControlBusy(button,disabled||style.hidden);
-    });
+    syncSettingsSelect(root,'dock-running-style',runningStyle(state.dock),runningStyles(),disabled||style.hidden,true);
   }
   const screens=root.querySelector('[data-dock-screens]');
   if(screens){
-    const count=String(state.dock.screenCount??1);
-    if(screens.dataset.dockScreens!==count){screens.dataset.dockScreens=count;screens.innerHTML=screenButtons(state.dock,disabled);}
-    screens.querySelectorAll('[data-dock-screen]').forEach(button=>{
-      button.setAttribute('aria-pressed',String(Number(button.dataset.dockScreen)===(state.dock.screen??1)));
-      syncSettingsControlBusy(button,disabled);
-    });
+    const count=String(state.dock.screenCount??1),select=screens.querySelector('.setting-select');
+    if(screens.dataset.dockScreens!==count&&select){screens.dataset.dockScreens=count;select.outerHTML=screenSelect(state.dock,disabled);}
+    syncSettingsSelect(root,'dock-screen',String(state.dock.screen??1),screenOptions(state.dock),disabled,true);
   }
   const hint=root.querySelector('[data-dock-screen-unavailable]');
   if(hint)hint.hidden=!disconnected(state.dock);
   const mode=state.dock.positionMode??'center';
-  const edge=state.dock.edge??'bottom', edgeSelect=root.querySelector('#dock-edge');
-  if(edgeSelect){edgeSelect.value=edge;edgeSelect.disabled=disabled;}
-  const [positionLabel,firstOffset,lastOffset]=positionLabels(edge);
+  const edge=state.dock.edge??'bottom';
+  syncSettingsSelect(root,'dock-edge',edge,dockEdges(),disabled,true);
+  const [positionLabel]=positionLabels(edge),options=positionOptions(edge);
   const label=root.querySelector('#dock-position-label');
   if(label)label.textContent=positionLabel;
   const offsetLabel=root.querySelector('label[for="dock-bottom-offset"]');
   if(offsetLabel)offsetLabel.textContent=edgeOffsetLabel(edge);
-  root.querySelectorAll('[data-dock-position]').forEach(button=>{
-    if(button.dataset.dockPosition!=='center')button.textContent=button.dataset.dockPosition==='left'?firstOffset:lastOffset;
-    button.setAttribute('aria-pressed',String(button.dataset.dockPosition===mode));
-    syncSettingsControlBusy(button,disabled);
-  });
+  // The offset names follow the edge (left/right or up/down); syncSettingsSelect
+  // relabels the options, the dropdown's own name is set here.
+  root.querySelectorAll('#dock-position-mode,#dock-position-mode-options').forEach(node=>node.setAttribute('aria-label',positionLabel));
+  syncSettingsSelect(root,'dock-position-mode',mode,options,disabled,true);
   const offsetRow=root.querySelector('[data-dock-position-offset-row]');
   if(offsetRow)offsetRow.hidden=mode==='center';
   const syncRange=(id,value,min,max,unit,inactive=disabled)=>{
@@ -300,7 +291,7 @@ export function syncDockControls(root,state) {
   for(const [key,,fallback] of animationOptions()){
     const checked=state.dock[key]??fallback;
     root.querySelectorAll('[data-action="dock-'+key+'"]').forEach(button=>{
-      button.classList.toggle('checked',checked);button.setAttribute('aria-checked',String(checked));
+      button.setAttribute('aria-checked',String(checked));
       syncSettingsControlBusy(button,disabled||key!=='animation'&&!state.dock.animation);
     });
   }
@@ -314,33 +305,13 @@ export function syncDockControls(root,state) {
   const launchpadEnabled=state.dock.launchpadEnabled??true;
   syncRange('dock-launchpad-scale',state.dock.launchpadScale??100,60,140,'%',disabled||!launchpadEnabled);
   syncRange('dock-launchpad-icon-scale',state.dock.launchpadIconScale??100,50,120,'%',disabled||!launchpadEnabled);
-  root.querySelectorAll('[data-action="dock-launchpad-enabled"]').forEach(button=>{
-    button.classList.toggle('checked',launchpadEnabled);
-    button.setAttribute('aria-checked',String(launchpadEnabled));syncSettingsControlBusy(button,disabled);
-  });
-  root.querySelectorAll('[data-action="dock-reflection"]').forEach(button=>{
-    button.classList.toggle('checked',state.dock.reflection);
-    button.setAttribute('aria-checked',String(state.dock.reflection));syncSettingsControlBusy(button,disabled);
-  });
-  root.querySelectorAll('[data-action="dock-show-start-menu"]').forEach(button=>{
-    const shown=state.dock.showStartMenu??true;
-    button.classList.toggle('checked',shown);
-    button.setAttribute('aria-checked',String(shown));syncSettingsControlBusy(button,disabled);
-  });
-  root.querySelectorAll('[data-action="dock-always-on-top"]').forEach(button=>{
-    const pinned=state.dock.alwaysOnTop??false;
-    button.classList.toggle('checked',pinned);
-    button.setAttribute('aria-checked',String(pinned));syncSettingsControlBusy(button,disabled);
-  });
-  root.querySelectorAll('[data-action="dock-show-running"]').forEach(button=>{
-    const shown=state.dock.showRunning??true;
-    button.classList.toggle('checked',shown);
-    button.setAttribute('aria-checked',String(shown));syncSettingsControlBusy(button,disabled);
-  });
-  root.querySelectorAll('[data-action="dock-system-tray"]').forEach(button=>{
-    button.classList.toggle('checked',state.dock.systemTray);
-    button.setAttribute('aria-checked',String(state.dock.systemTray));syncSettingsControlBusy(button,disabled);
-  });
+  for(const [action,checked] of [['launchpad-enabled',launchpadEnabled],['reflection',state.dock.reflection],
+    ['show-start-menu',state.dock.showStartMenu??true],['always-on-top',state.dock.alwaysOnTop??false],
+    ['show-running',state.dock.showRunning??true],['system-tray',state.dock.systemTray]]){
+    root.querySelectorAll(`[data-action="dock-${action}"]`).forEach(button=>{
+      button.setAttribute('aria-checked',String(checked));syncSettingsControlBusy(button,disabled);
+    });
+  }
   const reset=root.querySelector('[data-action="dock-reset"]');if(reset)syncSettingsControlBusy(reset,disabled);
   const status=root.querySelector('[data-settings-scope="dock"] .status');
   if(status) {

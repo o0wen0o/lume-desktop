@@ -27,9 +27,9 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
     <span class="lume-titlebar__avatar-frame"><span data-lume-account-avatar><span data-lume-avatar-fallback>${LUME_LOGO}</span>
     <img class="lume-titlebar__avatar" alt="" referrerpolicy="no-referrer" hidden></span>
     <span class="lume-titlebar__vip-badge" hidden><img src="${VIP_BADGE_URL}" alt=""></span></span><span data-lume-account-label></span></button>
-    <div class="lume-titlebar__account-menu" data-lume-account-menu role="menu" hidden><div class="lume-titlebar__account-name" data-lume-account-name></div>
-    <button type="button" class="lume-titlebar__account-command" role="menuitem" data-account-menu-action="settings" tabindex="-1"></button>
-    <button type="button" class="lume-titlebar__account-command" role="menuitem" data-account-menu-action="logout" tabindex="-1"></button></div></div>
+    <div class="lume-titlebar__account-menu lume-menu" data-lume-account-menu role="menu" hidden><div class="lume-titlebar__account-name" data-lume-account-name></div>
+    <button type="button" class="lume-menu__item" role="menuitem" data-account-menu-action="settings" tabindex="-1"></button>
+    <button type="button" class="lume-menu__item" role="menuitem" data-account-menu-action="logout" tabindex="-1"></button></div></div>
     <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-settings>${icon(GEAR_ICON_PATH)}</button>
     <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-music>${icon(MUSIC_ICON_PATH)}</button>${[
     ["minimize", "最小化", "\uE921"],

@@ -314,7 +314,7 @@ test("sidebar artwork is absolute centered cover and small metadata wraps withou
   assert.match(css,/\.wallpaper-info-thumbnail img\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0[^}]*width:\s*100%[^}]*height:\s*100%[^}]*object-fit:\s*cover[^}]*object-position:\s*center/s);
   assert.match(css,/\.wallpaper-info-meta\s*\{[^}]*flex-wrap:\s*wrap/s);
   assert.doesNotMatch(css,/\.wallpaper-info-meta\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(css,/\.wallpaper-info-meta strong\s*\{[^}]*font-size:\s*11px/s);
+  assert.match(css,/\.wallpaper-info-meta strong\s*\{[^}]*font-size:\s*var\(--lume-text-xs\)/s);
 });
 
 test("wallpaper and desktop beauty scroll containers use the original per-surface scrollbars", async () => {
@@ -932,7 +932,7 @@ test("wallpaper filters render dark glass menus with native value hooks", () => 
   assert.match(official,/data-wallpaper-select="wallpaper-kind"/);
   assert.match(official,/data-wallpaper-option="wallpaper-kind" data-value="video"/);
   assert.match(official,/data-wallpaper-option="wallpaper-kind" data-value="image"/);
-  assert.match(official,/class="wallpaper-select-menu"[^>]*role="listbox"/);
+  assert.match(official,/class="wallpaper-select-menu lume-menu"[^>]*role="listbox"/);
   const detail=wallpaperDetail(reduce(ready(),{type:"wallpaper-select",source:"official",id:"official-1"}));
   assert.doesNotMatch(detail,/data-wallpaper-select="wallpaper-display"|data-wallpaper-select="wallpaper-fit"/);
   assert.match(detail,/data-wallpaper-action="apply"[^>]*data-wallpaper-display="18446744073709551615"/);

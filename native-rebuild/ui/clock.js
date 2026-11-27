@@ -1,4 +1,4 @@
-import { settingsFrame, settingsSelect, syncSettingsSelect } from "./settings-frame.js";
+import { resetRow, settingsFrame, settingsSelect, syncSettingsSelect } from "./settings-frame.js";
 import { t } from "./localization.js";
 const styles=()=>[["welfare",t("样式一","Style 1")],["mond",t("样式二","Style 2")],["insideDream",t("样式三","Style 3")]];
 function clockStatus(state) {
@@ -7,7 +7,7 @@ function clockStatus(state) {
 }
 export function clockPage(state,tab="settings") {
   const description=t("在桌面显示时间，提供样式一、样式二、样式三三种样式。","Display the time on your desktop in three styles: Style 1, Style 2 and Style 3.");
-  const body=tab === "settings" ? `<div class="setting-row"><label for="clock-style">${t("时间样式","Clock style")}</label>${settingsSelect("clock-style",t("时间样式","Clock style"),state.clock.style,styles(),state.status==="saving")}</div><div class="reset-row"><button class="reset" data-action="reset" ${state.status==="saving"?"disabled":""}>${t("恢复默认","Restore defaults")}</button></div>` : `<div class="settings-details"><h3>${t("功能说明","About this widget")}</h3><p>${description}</p><p>${t("组件可独立启用，桌面位置随拖拽保存。退出 Lume 时，组件会一同关闭。","Enable the widget independently. Its position is saved when dragged. The widget closes when you exit Lume.")}</p></div>`;
+  const body=tab === "settings" ? `<div class="setting-row"><label for="clock-style">${t("时间样式","Clock style")}</label>${settingsSelect("clock-style",t("时间样式","Clock style"),state.clock.style,styles(),state.status==="saving")}</div>${resetRow("reset",state.status==="saving")}` : `<div class="settings-details"><h3>${t("功能说明","About this widget")}</h3><p>${description}</p><p>${t("组件可独立启用，桌面位置随拖拽保存。退出 Lume 时，组件会一同关闭。","Enable the widget independently. Its position is saved when dragged. The widget closes when you exit Lume.")}</p></div>`;
   return settingsFrame({title:t("时间","Clock"),description,tab,body,status:clockStatus(state),error:state.status==="error",scope:"clock"});
 }
 export function updateClockPreview(host, style, now = new Date(), appearance = {}) {
@@ -36,7 +36,6 @@ export function updateClockPreview(host, style, now = new Date(), appearance = {
 }
 export function syncClockControls(root, state) {
   root.querySelectorAll('[data-action="toggle"]').forEach((button) => {
-    button.classList.toggle("checked", state.clock.enabled);
     button.setAttribute("aria-checked", String(state.clock.enabled));
     button.disabled = state.status === "saving";
   });

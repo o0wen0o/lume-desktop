@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './dom.js';
-import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
 export function almanacStatus(state) {
@@ -27,14 +27,13 @@ export function almanacPage(state,tab='settings') {
   const disabled=state.almanacStatus==='saving',p=state.almanac;
   const body=tab==='settings'?
     `<div class="setting-row"><label for="almanac-material">${t('材质设置','Material')}</label>${settingsSelect('almanac-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
-    `<div class="reset-row"><button class="reset" data-action="almanac-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>`:
+    resetRow('almanac-reset',disabled):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3><p>${h(description)}</p><p>${t('日期随本地时间跨日更新。宜忌内容可横向滚动，组件可拖动、调整大小或锁定。支持 1900—2100 年。','The date updates at local midnight. Scroll activities horizontally. Drag, resize or lock the widget. Supports 1900-2100.')}</p></div>`;
   return settingsFrame({title:t('黄历','Almanac'),description,tab,body,status:almanacStatus(state),error:state.almanacStatus==='error',scope:'almanac'});
 }
 export function syncAlmanacControls(root,state) {
   const disabled=state.almanacStatus==='saving';
   root.querySelectorAll('[data-action="almanac-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.almanac.enabled);
     button.setAttribute('aria-checked',String(state.almanac.enabled));button.disabled=disabled;
   });
   syncSettingsSelect(root,'almanac-material',state.almanac.material,materials(),disabled);

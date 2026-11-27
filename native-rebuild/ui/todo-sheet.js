@@ -27,9 +27,9 @@ function markup(e,{standalone}){
   const heading=e.id?t('编辑任务','Edit task'):t('添加任务','Add task');
   const names=colorNames();
   return `${standalone?'':'<div class="tb-sheet__scrim" data-tb-close></div>'}
-    <form class="tb-sheet__panel" data-tb-form role="dialog" aria-modal="true" aria-label="${heading}" novalidate>
+    <form class="tb-sheet__panel lume-dialog" data-tb-form role="dialog" aria-modal="true" aria-label="${heading}" novalidate>
       <header class="tb-sheet__head" ${standalone?'data-tb-drag':''}><div><h3>${heading}</h3><p>${e.id?t('保存后，日历、桌面清单和灵动岛会一起更新。','Changes appear in the calendar, desktop list and island together.'):t('把想做的事，安排进每一天。','Give the things you want to do a place in your days.')}</p></div>
-        <button type="button" class="tb-icon" data-tb-close aria-label="${t('关闭','Close')}"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
+        <button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-close aria-label="${t('关闭','Close')}"><svg viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
       <div class="tb-sheet__body">
         <input class="tb-sheet__title" data-tb-field="title" maxlength="500" placeholder="${t('输入任务名称','Task name')}" value="${h(e.title)}" autocomplete="off">
         <div class="tb-sheet__grid">
@@ -74,9 +74,9 @@ function markup(e,{standalone}){
         </section>
         <p class="tb-banner" data-tb-sheet-error role="alert" hidden></p>
       </div>
-      <footer class="tb-sheet__foot">${e.id?`<button type="button" class="tb-link is-danger" data-tb-sheet-delete>${icon.trash}${t('删除','Delete')}</button>`:''}
-        <span></span><button type="button" class="tb-soft" data-tb-close>${t('取消','Cancel')}</button>
-        <button type="submit" class="tb-primary" data-tb-save>${e.id?t('保存','Save'):t('添加任务','Add task')}<kbd>Ctrl ↵</kbd></button></footer>
+      <footer class="tb-sheet__foot">${e.id?`<button type="button" class="lume-button lume-button--lg lume-button--danger" data-tb-sheet-delete>${icon.trash}${t('删除','Delete')}</button>`:''}
+        <span></span><button type="button" class="lume-button lume-button--lg" data-tb-close>${t('取消','Cancel')}</button>
+        <button type="submit" class="lume-button lume-button--lg lume-button--primary" data-tb-save>${e.id?t('保存','Save'):t('添加任务','Add task')}<kbd>Ctrl ↵</kbd></button></footer>
     </form>`;
 }
 
@@ -94,7 +94,7 @@ export function openTodoSheet(container,{draft,today,original=null,standalone=fa
     form.querySelector('[data-tb-steps]').innerHTML=e.subtasks.map(step=>`<li class="${step.completed?'is-done':''}">
       <button type="button" class="tb-step-check" data-tb-step-edit-check="${h(step.id)}" role="checkbox" aria-checked="${step.completed}" aria-label="${h(step.title)}">${icon.check}</button>
       <input data-tb-step-title="${h(step.id)}" value="${h(step.title)}" maxlength="500" aria-label="${t('子任务','Sub-step')}">
-      <button type="button" class="tb-icon" data-tb-step-remove="${h(step.id)}" aria-label="${t('删除子任务','Remove sub-step')}"><svg viewBox="0 0 16 16"><path d="m5 5 6 6M11 5l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>`).join('');
+      <button type="button" class="lume-icon-button lume-icon-button--sm" data-tb-step-remove="${h(step.id)}" aria-label="${t('删除子任务','Remove sub-step')}"><svg viewBox="0 0 16 16"><path d="m5 5 6 6M11 5l-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></li>`).join('');
     sync();
   }
   function sync(){

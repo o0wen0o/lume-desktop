@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './dom.js';
-import {glassMaterialOptions as materials,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {glassMaterialOptions as materials,resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {t} from './localization.js';
 
 export function performanceStatus(state) {
@@ -27,7 +27,7 @@ export function performancePage(state,tab='settings') {
   const disabled=state.performanceStatus==='saving',p=state.performance;
   const body=tab==='settings'?
     `<div class="setting-row"><label for="performance-material">${t('材质设置','Material')}</label>${settingsSelect('performance-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
-    `<div class="reset-row"><button class="reset" data-action="performance-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>`:
+    resetRow('performance-reset',disabled):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3><p>${h(description)}</p><p>${t('启用后每秒更新。组件可拖动、调整大小或锁定；关闭后停止采样。暂时无法获取的数据以 -- 显示。','Updates once per second while enabled. Drag, resize or lock the widget. Sampling stops when disabled. Unavailable readings are shown as --.')}</p></div>`;
   return settingsFrame({title:t('性能','Performance'),description,tab,
     body,status:performanceStatus(state),
@@ -36,7 +36,6 @@ export function performancePage(state,tab='settings') {
 export function syncPerformanceControls(root,state) {
   const disabled=state.performanceStatus==='saving';
   root.querySelectorAll('[data-action="performance-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.performance.enabled);
     button.setAttribute('aria-checked',String(state.performance.enabled));button.disabled=disabled;
   });
   syncSettingsSelect(root,'performance-material',state.performance.material,materials(),disabled);

@@ -17,7 +17,7 @@ nodeTest('the window bar tucks away in fullscreen and music immersive mode, even
   const server=createServer(async(req,res)=>{
     const pathname=new URL(req.url,'http://localhost').pathname;
     if(pathname==='/__test')return res.writeHead(200,{'Content-Type':'text/html'}).end(
-      '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/titlebar.css"><header id="titlebar" style="position:absolute;inset:0 0 auto;height:35px"></header>');
+      '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/titlebar.css"><header id="titlebar" style="position:absolute;inset:0 0 auto;height:35px"></header>');
     const file=path.resolve(ui,'.'+pathname);
     try{res.setHeader('Content-Type',pathname.endsWith('.js')?'text/javascript':pathname.endsWith('.css')?'text/css':'application/octet-stream');res.end(await readFile(file));}
     catch{res.writeHead(404).end();}

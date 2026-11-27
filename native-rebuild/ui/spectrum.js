@@ -1,5 +1,5 @@
 import {escapeHTML as h} from './dom.js';
-import {settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
+import {resetRow,settingsFrame,settingsSelect,syncSettingsSelect} from './settings-frame.js';
 import {settingsRange,syncSettingsRange} from './settings-range.js';
 import {t} from './localization.js';
 
@@ -37,7 +37,7 @@ export function spectrumPage(state,tab='settings') {
   const body=tab==='settings'?
     `<div class="setting-row"><label for="spectrum-style">${t('音频样式','Spectrum style')}</label>${settingsSelect('spectrum-style',t('音频样式','Spectrum style'),s.style,styles(),disabled)}</div>`+
     ranges(s).map(([id,label,value,min,max,unit,key])=>`<div class="setting-row">${settingsRange(id,label,value,min,max,unit,disabled,'spectrum',key)}</div>`).join('')+
-    `<div class="reset-row"><button class="reset" data-action="spectrum-reset" ${disabled?'disabled':''}>${t('恢复默认','Restore defaults')}</button></div>`:
+    resetRow('spectrum-reset',disabled):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3><p>${h(description)}</p><p>${t('频谱读取系统正在输出的声音，任何播放器都能驱动；没有声音时样式一只剩一条线，样式二留一排短条，样式三留一排小圆点。拖动组件移动位置，拖动边缘或用「组件大小」调整大小；右键可切换音频样式、调整大小或锁定。每种样式的线条宽度和间隔分别保存。','The spectrum listens to the system sound output, so any player drives it. Drag to move; drag an edge or use Widget size to resize. Right-click to switch style, resize or lock. Each style keeps its own bar width and spacing.')}</p></div>`;
   return settingsFrame({title:t('音频频谱','Audio spectrum'),description,tab,body,status:spectrumStatus(state),
     error:state.spectrumStatus==='error',scope:'spectrum'});
@@ -45,7 +45,6 @@ export function spectrumPage(state,tab='settings') {
 export function syncSpectrumControls(root,state) {
   const disabled=state.spectrumStatus==='saving';
   root.querySelectorAll('[data-action="spectrum-toggle"]').forEach(button=>{
-    button.classList.toggle('checked',state.spectrum.enabled);
     button.setAttribute('aria-checked',String(state.spectrum.enabled));button.disabled=disabled;
   });
   syncSettingsSelect(root,'spectrum-style',state.spectrum.style,styles(),disabled);

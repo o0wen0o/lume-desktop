@@ -1,3 +1,5 @@
+import {syncRangeProgress} from './dom.js';
+
 // The slider itself moves when the whole window scales. Keep the drag track in
 // physical client pixels so resizing cannot feed back into the pointer value.
 export function mountInterfaceScaleControl(field,{onPreview,onCommit}) {
@@ -10,7 +12,7 @@ export function mountInterfaceScaleControl(field,{onPreview,onCommit}) {
   function paint() {
     slider.value=String(shown);number.value=String(shown);output.textContent=`${shown}%`;
     slider.setAttribute('aria-valuetext',`${shown}%`);
-    slider.style.setProperty('--range-progress',`${(shown-50)*4}%`);
+    syncRangeProgress(slider);
   }
   function flush() {
     if(frame)view.cancelAnimationFrame(frame);

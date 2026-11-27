@@ -1,0 +1,72 @@
+/* Lume design tokens: the one palette, type scale, radius scale and motion
+   curves every page shares. Load this before any other stylesheet.
+
+   The palette is the Dynamic Island one (accent #5b7bea on #191b20 panels).
+   Feature stylesheets reference these tokens instead of literal values; a
+   feature may keep local custom properties only when it switches them by
+   context (for example notes material).
+
+   Not covered on purpose: reference.css, music*.css and music-visualizers/,
+   whose values are pinned to the original music UI by parity tests. */
+:root {
+  /* No color-scheme here: a page that sets it changes its canvas backdrop,
+     which makes transparent material pages (notes) opaque. */
+
+  /* Accent. --lume-accent-rgb feeds translucent variants:
+     rgb(var(--lume-accent-rgb) / .2) */
+  --lume-accent: #5b7bea;
+  --lume-accent-rgb: 91 123 234;
+  --lume-accent-strong: #6c8aff;
+  --lume-accent-text: #b7c6ff;
+
+  /* Status */
+  --lume-danger: #ff6961;
+  --lume-danger-rgb: 255 105 97;
+  --lume-danger-text: #ff8f88;
+  --lume-success: #3fcf8e;
+  --lume-warning: #f2c46d;
+
+  /* Surfaces, darkest to lightest */
+  --lume-bg: #121212;
+  --lume-surface-1: #191b20;
+  --lume-surface-2: #25282e;
+  --lume-surface-3: #33373f;
+
+  /* Lines and text on dark surfaces */
+  --lume-line: rgba(255, 255, 255, .08);
+  --lume-line-strong: rgba(255, 255, 255, .16);
+  --lume-text: #edf0f6;
+  --lume-text-muted: #9299a6;
+  --lume-text-faint: rgba(255, 255, 255, .32);
+  --lume-focus-ring: rgb(var(--lume-accent-rgb) / .8);
+  /* Behind a modal dialog: the ::backdrop of a <dialog> or a page's own scrim. */
+  --lume-scrim: rgb(6 6 8 / .6);
+
+  /* Type */
+  --lume-font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --lume-font-mono: Consolas, "Cascadia Mono", monospace;
+  --lume-text-2xs: 10px;
+  --lume-text-xs: 11px;
+  --lume-text-sm: 12px;
+  --lume-text-md: 13px;
+  --lume-text-base: 14px;
+  --lume-text-lg: 16px;
+  --lume-text-xl: 18px;
+  --lume-text-2xl: 20px;
+  --lume-text-3xl: 24px;
+
+  /* Radius. Hairline tracks (2px) and window-shaped corners stay literal. */
+  --lume-radius-xs: 4px;
+  --lume-radius-sm: 6px;
+  --lume-radius-md: 8px;
+  --lume-radius-lg: 12px;
+  --lume-radius-xl: 16px;
+  --lume-radius-2xl: 20px;
+  --lume-radius-3xl: 24px;
+  --lume-radius-pill: 999px;
+
+  /* Motion curves */
+  --lume-ease: cubic-bezier(.2, .8, .2, 1);
+  --lume-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --lume-ease-spring: cubic-bezier(.22, 1.18, .36, 1);
+}
