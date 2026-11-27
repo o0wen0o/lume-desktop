@@ -190,7 +190,7 @@ test('volume opens on click without muting, excludes quality and closes outside 
   assert.equal(f.sent.at(-1)[0],'setMuted');assert.equal(f.sent.at(-1)[1].value,false);
   f.controller.setVisible(false);assert.equal(menu.hidden,true);
   f.click('lyrics');
-  for(const mode of ['lumiere','classic','tempera'])
+  for(const mode of ['lumiere','classic','tempera','nebbia','hanabi','machi'])
     assert.ok(f.root.querySelector(`option[value="${mode}"]`),`${mode} is offered`);
 });
 
@@ -731,7 +731,7 @@ test('player retains renderer across panels and progress, mode selection is loca
   const picker=f.find('[data-music-visualizer-picker]');
   const proxy=f.find('select[data-music-preference="mode"]');
   assert.deepEqual([...picker.querySelectorAll('[data-music-visualizer]')].map(element=>element.dataset.musicVisualizer),
-    ['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera']);
+    ['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera','nebbia','hanabi','machi']);
   assert.equal(picker.querySelector('[data-music-visualizer="motif"]'),null,'removed visualizer is not user-visible');
   assert.equal(proxy.getAttribute('aria-hidden'),'true');
   assert.equal(proxy.getAttribute('tabindex'),'-1');

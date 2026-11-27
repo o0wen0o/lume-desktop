@@ -11,13 +11,6 @@
 namespace lume::platform::windows {
 namespace {
 constexpr ULONGLONG ClassicMaintainMs = 100;
-bool TrayInteractionActive() {
-    const auto foreground = GetForegroundWindow();
-    wchar_t name[96]{};
-    if (!foreground || !GetClassNameW(foreground, name, 96)) return false;
-    return wcscmp(name,L"Shell_TrayWnd")==0 || wcscmp(name,L"NotifyIconOverflowWindow")==0 ||
-        wcscmp(name,L"TopLevelWindowForOverflowXamlIsland")==0;
-}
 bool Equal(const taskbar::Status& a, const taskbar::Status& b) {
     return a.preferences == b.preferences && a.mode == b.mode && a.error == b.error &&
         a.running == b.running && a.pendingRecovery == b.pendingRecovery && a.taskbars == b.taskbars &&
@@ -133,7 +126,7 @@ struct TaskbarRuntime::Impl {
                 if (pendingDemand) { demandValue = *pendingDemand; pendingDemand.reset(); }
                 demand = demandValue;
                 if (revealUntil && GetTickCount64() >= revealUntil) {
-                    revealUntil = TrayInteractionActive() ? GetTickCount64() + 1000 : 0;
+                    revealUntil = port->TrayInteractionActive() ? GetTickCount64() + 1000 : 0;
                 }
                 reveal = revealUntil != 0;
                 ResetEvent(requestEvent);

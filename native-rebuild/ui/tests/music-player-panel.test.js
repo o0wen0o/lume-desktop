@@ -43,7 +43,7 @@ test('player panel follows the four original tabs and exposes only real settings
   assert.equal(proxy.getAttribute('aria-hidden'),'true');
   assert.equal(proxy.getAttribute('tabindex'),'-1');
   assert.deepEqual([...picker.querySelectorAll('[data-music-visualizer]')].map(option=>option.dataset.musicVisualizer),
-    ['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera']);
+    ['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera','nebbia','hanabi','machi']);
   assert.equal(picker.querySelector('[data-music-visualizer="motif"]'),null,'removed visualizer is not user-visible');
   trigger.click();f.find('[data-music-visualizer="partita"]').click();
   assert.deepEqual(f.commits,[{mode:'partita'}]);
@@ -258,7 +258,7 @@ test('visualizer picker preserves all modes and commits through the existing pre
   const f=fixture(t,undefined,{createVisualizer:()=>({update(){},dispose(){}})});
   const picker=f.find('[data-music-visualizer-picker]');
   const trigger=f.find('[data-music-visualizer-trigger]');
-  const ids=['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera'];
+  const ids=['partita','fume','sonnet','gallery','3d','lumiere','cadenza','tilt','cappella','diorama','pendolo','classic','tempera','nebbia','hanabi','machi'];
 
   assert.equal(trigger.getAttribute('aria-haspopup'),'listbox');
   assert.equal(trigger.getAttribute('aria-expanded'),'false');

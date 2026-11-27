@@ -20,7 +20,11 @@ endif()
 lume_enable_native_warnings(lume-desktop-minimize-test)
 add_dependencies(lume-desktop-minimize-test lume-ui-assets lume-material-dll LumeMinimizeHost)
 add_test(NAME lume-desktop-minimize-test COMMAND lume-desktop-minimize-test)
-set_tests_properties(lume-desktop-minimize-test PROPERTIES RUN_SERIAL TRUE TIMEOUT 65)
+# Disabled while catalog.js hides the minimize card: the fixture enables the
+# module through that card, and component-settings-controls.test.js requires
+# the fixture to send no v1|minimize| command while it is hidden. Re-enable
+# together with the card.
+set_tests_properties(lume-desktop-minimize-test PROPERTIES RUN_SERIAL TRUE TIMEOUT 65 DISABLED TRUE)
 
 foreach(kind controller store runtime session payload frameworks port visibility)
   set(target "lume-taskbar-${kind}-test")

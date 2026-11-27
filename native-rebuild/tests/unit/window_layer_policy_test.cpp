@@ -1,5 +1,6 @@
 #include "platform/windows/widget_ui/desktop_level.h"
 #include <cstdio>
+#include <imm.h>
 #include "apps/shell/balanced_game_policy.h"
 #include <atomic>
 #include <thread>
@@ -594,7 +595,9 @@ int main(){
     wchar_t name[80]{};swprintf_s(name,L"LumeLayerPolicy-%lu",GetCurrentProcessId());
     HDESK desktop=CreateDesktopW(name,nullptr,nullptr,0,GENERIC_ALL,nullptr);
     if(!desktop)return 2;
-    std::thread test([&]{if(!SetThreadDesktop(desktop)){++failures;return;}BalancedGames();FullscreenProtectionDisabled();DesktopPeekScenario();BlockedMaterialRestackScenario();ShellTransitionScenario();MaximizedWorkAreaTransitionScenario();FullscreenInputReleaseScenario();Scenario();DesktopRestoreScenario();DesktopMenuScenario();ImmediateRestackScenario();});test.join();CloseDesktop(desktop);
+    // The isolated desktop has no text input service. With an East Asian IME
+    // installed, each first window of the thread then waits ~2 s for IME setup.
+    std::thread test([&]{if(!SetThreadDesktop(desktop)){++failures;return;}ImmDisableIME(0);BalancedGames();FullscreenProtectionDisabled();DesktopPeekScenario();BlockedMaterialRestackScenario();ShellTransitionScenario();MaximizedWorkAreaTransitionScenario();FullscreenInputReleaseScenario();Scenario();DesktopRestoreScenario();DesktopMenuScenario();ImmediateRestackScenario();});test.join();CloseDesktop(desktop);
     if(!failures)std::puts("PASS isolated display policy: fullscreen, multimonitor, families, late callbacks and application ceilings");
     return failures?1:0;
 }

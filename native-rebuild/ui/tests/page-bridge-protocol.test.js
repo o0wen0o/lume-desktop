@@ -26,7 +26,7 @@ const dropMessages = ['v1|wallpaper|dropFiles', 'v1|music|dropFiles'];
 const hostAccepts = message => exact.has(message) || numeric.some(({prefix, min, max}) => {
   if (!message.startsWith(prefix)) return false;
   const digits = message.slice(prefix.length);
-  if (!/^(0|[1-9]\d{0,3})$/.test(digits)) return false;
+  if (!/^(0|[1-9]\d{0,6})$/.test(digits)) return false;
   const value = Number(digits);
   if (value < min || value > max) return false;
   if (prefix === 'v1|dock|summonShortcut|') return hostSummonShortcut(value);
@@ -134,7 +134,7 @@ test('settings page controls use the host ranges', () => {
   const expect = (where, prefix, min, max) => found.push({where, prefix, actual: [Number(min), Number(max)]});
   const dock = read('dock.js'), organizer = read('organizer.js'), minimize = read('minimize.js'),
     icons = read('desktop-icons.js'), controls = read('component-settings-commands.js');
-  const dockKey = {'dock-icon-scale': 'iconScale', 'dock-bottom-offset': 'bottomOffset', 'dock-icon-spacing': 'iconSpacing',
+  const dockKey = {'dock-animation-duration': 'animationDuration', 'dock-icon-scale': 'iconScale', 'dock-bottom-offset': 'bottomOffset', 'dock-icon-spacing': 'iconSpacing',
     'dock-position-offset': 'positionOffset', 'dock-reflection-ratio': 'reflectionRatio', 'dock-reflection-transparency': 'reflectionTransparency',
     'dock-launchpad-scale': 'launchpadScale', 'dock-launchpad-icon-scale': 'launchpadIconScale'};
   for (const m of dock.matchAll(/rangeControl\('([\w-]+)',t\([^)]*\),[^,]+,(\d+),(\d+),/g))

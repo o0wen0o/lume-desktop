@@ -176,6 +176,9 @@ public:
 struct Shared {
     std::atomic_int acquired{0}, applied{0}, released{0}, active{0}, starts{0}, stops{0}, resets{0};
     std::atomic_bool autoHide{false}, blockStart{false}, failAutoHide{false}, proofApplied{false}, reloadReady{false};
+    // Stands in for the real foreground-window probe, so the desktop's actual
+    // foreground window (for example the taskbar) cannot extend tray reveals.
+    std::atomic_bool trayActive{false};
     std::atomic<Error> startError{Error::None};
 };
 class Port final : public ITaskbarPort {
@@ -221,6 +224,7 @@ public:
     }
     bool CoreReloadResolved() const override { return shared.reloadReady; }
     Error StopCore(bool) override { ++shared.stops; core = false; return blocked; }
+    bool TrayInteractionActive() const override { return shared.trayActive; }
 };
 // Win10 classic accent: Explorer can rewrite it without any event, so the
 // worker must keep reapplying while transparency is running.
@@ -890,6 +894,13 @@ int main(int count, char** args) {
     Check(Wait([&]{return shared.autoHide.load();})&&shared.starts==startsBeforeDemand&&
           !runtime.Snapshot().state.preferences.enabled,
           "expired tray visibility lease restores hiding and retains disabled transparency");
+    shared.trayActive = true;
+    Check(runtime.RevealForTray(150)&&Wait([&]{return !shared.autoHide.load()&&!runtime.Snapshot().applying;}),
+          "tray reveal under active tray interaction shows the taskbar");
+    std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    Check(!shared.autoHide.load(), "active tray interaction extends the reveal lease past its expiry");
+    shared.trayActive = false;
+    Check(Wait([&]{return shared.autoHide.load();}), "ended tray interaction lets the extended lease expire");
     Check(runtime.RequireAutoHide(false) &&
           Wait([&] { const auto s = runtime.Snapshot(); return !shared.autoHide && !s.worker && !s.applying; }),
           "withdrawn demand restores the taskbar and releases the worker");

@@ -275,4 +275,11 @@ taskbar::TransparencyStatus WindowsTaskbarPort::Transparency() const { return im
 bool WindowsTaskbarPort::CoreReloadResolved() const { return impl_->core->ReloadResolved(); }
 Error WindowsTaskbarPort::StopCore(bool recover) { return impl_->StopCore(recover); }
 std::uintptr_t WindowsTaskbarPort::ExitSignal() const { return impl_->core->ExitSignal(); }
+bool WindowsTaskbarPort::TrayInteractionActive() const {
+    const auto foreground = GetForegroundWindow();
+    wchar_t name[96]{};
+    if (!foreground || !GetClassNameW(foreground, name, 96)) return false;
+    return wcscmp(name,L"Shell_TrayWnd")==0 || wcscmp(name,L"NotifyIconOverflowWindow")==0 ||
+        wcscmp(name,L"TopLevelWindowForOverflowXamlIsland")==0;
+}
 }  // namespace lume::platform::windows

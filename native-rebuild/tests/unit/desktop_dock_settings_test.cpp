@@ -160,10 +160,12 @@ int main(){
             if(!requestedClose){requestedClose=true;close.click();}
             return;
           }
-          const preview=section.querySelector('[data-dock-running-preview="true"]');
-          if(!preview||preview.disabled||preview.getAttribute('aria-disabled')==='true')return;
-          if(preview.getAttribute('aria-pressed')!=='true'){
-            if(!requestedPreview){requestedPreview=true;preview.click();}
+          // Running style is a settingsSelect: open its listbox, then pick Preview.
+          const style=section.querySelector('#dock-running-style');
+          const preview=section.querySelector('[data-select-owner="dock-running-style"][data-select-value="preview"]');
+          if(!style||!preview||style.disabled||style.getAttribute('aria-disabled')==='true')return;
+          if(preview.getAttribute('aria-selected')!=='true'){
+            if(!requestedPreview){requestedPreview=true;style.click();preview.click();}
             return;
           }
         }

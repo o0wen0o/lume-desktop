@@ -15,6 +15,16 @@ if (-not (Test-Path $api)) {
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 $env:LUME_JSDOM_PATH = $api
+# ui-staging.test.js runs StageUi.cmake through $env:CMAKE or cmake on PATH. Outside an
+# MSVC prompt cmake is usually not on PATH, so reuse the one a configured build recorded.
+if (-not $env:CMAKE -and -not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+    foreach ($config in 'release', 'debug') {
+        $cache = Join-Path $workspace "build-artifacts\native-rebuild\$config\CMakeCache.txt"
+        if (-not (Test-Path $cache)) { continue }
+        $line = Select-String -Path $cache -Pattern '^CMAKE_COMMAND:INTERNAL=(.+)$' | Select-Object -First 1
+        if ($line -and (Test-Path $line.Matches[0].Groups[1].Value)) { $env:CMAKE = $line.Matches[0].Groups[1].Value; break }
+    }
+}
 Push-Location (Join-Path $workspace 'native-rebuild\ui')
 try {
     node --test (Get-ChildItem tests -Filter $Filter | ForEach-Object { "tests/$($_.Name)" })

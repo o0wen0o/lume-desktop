@@ -74,9 +74,9 @@ struct Probe {
         if(message.value("type",std::string{})!="island-release-probe")return;
         evidence.push_back(message);const auto phase=message.value("phase",std::string{});
         if(phase=="ready"){
-            if(message.at("widgets")!=5||message.at("compactWidgets")!=0||message.at("fileTray")!=false||message.at("compactSides")!=0||
+            if(message.at("widgets")!=6||message.at("compactWidgets")!=0||message.at("fileTray")!=false||message.at("compactSides")!=0||
                message.at("tabs")!=Json::array({"home","todo","notifications","settings","details"})){
-                Fail("current island navigation and five expanded widgets must be present without retired compact controls");return;
+                Fail("current island navigation and six expanded widgets must be present without retired compact controls");return;
             }
             const double dpr=message.at("dpr");
             const auto point=[&](const char* name){POINT value{static_cast<LONG>(std::lround(message.at(name)[0].get<double>()*dpr)),static_cast<LONG>(std::lround(message.at(name)[1].get<double>()*dpr))};ClientToScreen(window.Handle(),&value);return value;};

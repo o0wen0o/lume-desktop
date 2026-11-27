@@ -32,6 +32,9 @@ public:
     // the same verified core's normal shutdown path, and reports failure honestly.
     virtual Error StopCore(bool recoverPreviousProcess) = 0;
     virtual std::uintptr_t ExitSignal() const { return 0; }
+    // True while the user is using the notification area. It extends a tray
+    // reveal lease, so the taskbar does not hide under the pointer.
+    virtual bool TrayInteractionActive() const { return false; }
 };
 class Controller final {
 public:

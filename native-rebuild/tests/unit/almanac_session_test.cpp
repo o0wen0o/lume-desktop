@@ -78,6 +78,10 @@ int main(){
         session.Shutdown();Expect(!session.Handle()&&!session.Running(),"shutdown releases enabled resources");
         Expect(!session.HandlePage(PageCommand::AlmanacEnable),"stopped session cannot resurrect");
         performance.Shutdown();
+        // Users drop synchronously; captures and their device close on the
+        // retirement worker (CaptureRetirementQueue), so allow it to finish.
+        Expect(stats().users==0,"last business session releases its material lease");
+        for(const auto retired=GetTickCount64()+2000;(stats().devices||stats().captures)&&GetTickCount64()<retired;)Sleep(10);
         Expect(stats().users==0&&stats().devices==0&&stats().captures==0,"last business session releases shared resources");
     }
     {

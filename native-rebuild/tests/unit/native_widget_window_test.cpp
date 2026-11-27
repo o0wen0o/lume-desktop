@@ -1,5 +1,6 @@
 #include "platform/windows/widget_ui/native_widget_window.h"
 #include <objbase.h>
+#include <imm.h>
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -125,7 +126,10 @@ LRESULT CALLBACK ObserveSystemMove(HWND window,UINT message,WPARAM w,LPARAM l){
     POINT moveCursor{};
     if(message==WM_MOVING)GetCursorPos(&moveCursor);
     const auto result=CallWindowProcW(systemMoveProcedure,window,message,w,l);
-    if(message==WM_MOVING&&systemMoveOriginValid){
+    // Tick 0 is the posted arrow key that starts the keyboard move loop. Its
+    // step is OS-defined (11 px on some builds, past the 8 px snap attach
+    // distance), so only the cursor-driven moves from tick 1 are checked.
+    if(message==WM_MOVING&&systemMoveOriginValid&&systemMoveTick>0){
         const auto& bounds=*reinterpret_cast<RECT*>(l);
         const auto delta=systemMoveHorizontal?moveCursor.x-systemMoveStart.x:moveCursor.y-systemMoveStart.y;
         const auto expected=delta < -12 ? delta : 0;
@@ -766,7 +770,9 @@ int main(int argc,char** argv){
     if(argc==2&&std::string(argv[1])=="--desktop-level"){
         const auto name=L"LumeWidgetLayerTest-"+std::to_wstring(GetCurrentProcessId());
         HDESK desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);Expect(desktop!=nullptr,"isolated layer desktop");
-        int result=1;std::thread run([&]{Expect(SetThreadDesktop(desktop)!=FALSE,"bind isolated layer desktop");
+        // No text input service runs on the isolated desktop; with an East Asian
+        // IME installed, each first window of the thread waits ~2 s for it.
+        int result=1;std::thread run([&]{Expect(SetThreadDesktop(desktop)!=FALSE,"bind isolated layer desktop");ImmDisableIME(0);
             CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
             window_layer::contextReader=[] { return window_layer::Context{}; };
             const auto scenario=[](const char* name,auto test){

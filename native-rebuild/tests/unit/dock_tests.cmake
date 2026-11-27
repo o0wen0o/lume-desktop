@@ -17,7 +17,7 @@ set_tests_properties(lume-dock-snapshot-cache-test PROPERTIES TIMEOUT 25 RUN_SER
 add_executable(lume-window-layer-policy-test window_layer_policy_test.cpp)
 target_include_directories(lume-window-layer-policy-test PRIVATE ${CMAKE_SOURCE_DIR})
 target_compile_definitions(lume-window-layer-policy-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-window-layer-policy-test PRIVATE user32 gdi32 shell32 dwmapi comctl32)
+target_link_libraries(lume-window-layer-policy-test PRIVATE user32 gdi32 shell32 dwmapi comctl32 imm32)
 set_target_properties(lume-window-layer-policy-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 lume_enable_native_warnings(lume-window-layer-policy-test)
 add_test(NAME lume-window-layer-policy-test COMMAND lume-window-layer-policy-test)

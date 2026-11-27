@@ -12,6 +12,7 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <string_view>
 
 namespace {
 using Json = nlohmann::json;
@@ -405,8 +406,40 @@ int RunCase(bool corruptQueue) {
     }
 }
 
-int main() {
-    const auto normal = RunCase(false);
-    const auto corrupt = RunCase(true);
+// Each case runs in its own process. Verification WebViews share one profile
+// folder per process; a second DesktopApplication created right after the
+// first must wait for the previous browser process to exit, which took long
+// enough to exceed the 15 s startup deadline.
+int RunCaseProcess(const wchar_t* argument) {
+    std::wstring executable(32768, L'\0');
+    const auto length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
+    if (!length || length >= executable.size()) { std::cerr << "FAIL: locate test executable\n"; return 1; }
+    executable.resize(length);
+    std::wstring command = L"\"" + executable + L"\" " + argument;
+    std::cout.flush(); std::cerr.flush();
+    STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(executable.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
+                        &startup, &process)) {
+        std::cerr << "FAIL: start case process error=" << GetLastError() << '\n';
+        return 1;
+    }
+    CloseHandle(process.hThread);
+    DWORD code = 1;
+    if (WaitForSingleObject(process.hProcess, 40000) != WAIT_OBJECT_0) {
+        std::cerr << "FAIL: case process deadline\n";
+        TerminateProcess(process.hProcess, 1);
+        WaitForSingleObject(process.hProcess, 5000);
+    } else if (!GetExitCodeProcess(process.hProcess, &code)) code = 1;
+    CloseHandle(process.hProcess);
+    return code == 0 ? 0 : 1;
+}
+
+int main(int count, char** arguments) {
+    if (count == 2 && std::string_view(arguments[1]) == "--case=normal") return RunCase(false);
+    if (count == 2 && std::string_view(arguments[1]) == "--case=corrupt") return RunCase(true);
+    if (count != 1) { std::cerr << "Usage: lume-desktop-music-library-test [--case=normal|--case=corrupt]\n"; return 2; }
+    const auto normal = RunCaseProcess(L"--case=normal");
+    const auto corrupt = RunCaseProcess(L"--case=corrupt");
     return normal || corrupt ? 1 : 0;
 }
