@@ -272,10 +272,10 @@ PageCommand ParsePageCommand(std::wstring_view message) noexcept {
         {L"v1|dock|showRunning|false", PageCommand::DockShowRunningOff},
         {L"v1|dock|systemTray|true", PageCommand::DockSystemTrayOn},
         {L"v1|dock|systemTray|false", PageCommand::DockSystemTrayOff},
-        {L"v1|dock|summonEnabled|true", PageCommand::DockSummonEnable},
-        {L"v1|dock|summonEnabled|false", PageCommand::DockSummonDisable},
         {L"v1|dock|summonCapture|true", PageCommand::DockSummonCaptureBegin},
         {L"v1|dock|summonCapture|false", PageCommand::DockSummonCaptureEnd},
+        {L"v1|dock|alwaysOnTop|true", PageCommand::DockAlwaysOnTopOn},
+        {L"v1|dock|alwaysOnTop|false", PageCommand::DockAlwaysOnTopOff},
     };
     // Exact string_view equality also rejects embedded NUL and other controls.
     for (const auto& entry : commands) {

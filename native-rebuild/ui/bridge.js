@@ -633,7 +633,7 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
             (action==='material' && materials.includes(value)) ||
             (action==='shortcut' && validRadialShortcut(value)))))) ||
         (kind === 'dock' && ((parts.length===2 && action==='reset') ||
-          (parts.length===3 && ((['enabled','reflection','showRunning','runningPreview','animation','animateRestore','animateLaunch','animateClose','showStartMenu','launchpadEnabled','systemTray','summonEnabled','summonCapture'].includes(action) && typeof value==='boolean') ||
+          (parts.length===3 && ((['enabled','reflection','showRunning','runningPreview','animation','animateRestore','animateLaunch','animateClose','showStartMenu','launchpadEnabled','systemTray','alwaysOnTop','summonCapture'].includes(action) && typeof value==='boolean') ||
             (action==='screen' && integerIn(value,0,64)) ||
             (action==='summonShortcut' && validDockSummonShortcut(value)) ||
             (['reflectionRatio','reflectionTransparency'].includes(action) && integerIn(value,0,100)) ||

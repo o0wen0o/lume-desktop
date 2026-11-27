@@ -146,7 +146,17 @@ inline const Entry* IslandPolicy(const Entry& entry) {
 }
 inline bool Overlay(const Entry& entry) {
     const auto* island=IslandPolicy(entry);
-    return island && island->aboveApplications;
+    if(island && island->aboveApplications)return true;
+    // A desktop surface the user pinned above applications (the Dock's
+    // "always on top"), together with its owned surfaces and popups.
+    const Entry* current=&entry;
+    for(unsigned depth=0;depth<8;++depth) {
+        if(current->kind==Kind::Desktop && current->aboveApplications)return true;
+        const auto parent=windows.find(current->owner);
+        if(parent==windows.end())break;
+        current=&parent->second;
+    }
+    return false;
 }
 inline bool Suppressed(HWND window) {
     return window && GetPropW(window, lume::window_ids::LayerSuppressedProp) != nullptr;
@@ -155,7 +165,7 @@ inline bool Registered(HWND window) {
     return window && GetPropW(window, lume::window_ids::LayerRoleProp) != nullptr;
 }
 inline bool ResidentDesktop(const Entry& entry) {
-    return !entry.owner && (entry.kind == Kind::Desktop || (entry.kind == Kind::Island && !Overlay(entry)));
+    return !entry.owner && ((entry.kind == Kind::Desktop || entry.kind == Kind::Island) && !Overlay(entry));
 }
 inline bool WantsDesktop(HWND window) {
     const auto found = windows.find(window);
@@ -382,6 +392,15 @@ inline void ConfigureIsland(HWND window,bool aboveApplications,bool hideFullscre
     const auto found=windows.find(window);
     if(found==windows.end()||found->second.kind!=Kind::Island)return;
     found->second.aboveApplications=aboveApplications;found->second.hideFullscreen=hideFullscreen;
+    if(enabled){context=ReadContext();Apply(window);}
+}
+// Lets a desktop surface stay above applications while keeping fullscreen
+// protection (unlike SetFullscreenBypass, which a temporary summon uses).
+inline void ConfigureDesktop(HWND window,bool aboveApplications) {
+    const auto found=windows.find(window);
+    if(found==windows.end()||found->second.kind!=Kind::Desktop)return;
+    if(found->second.aboveApplications==aboveApplications)return;
+    found->second.aboveApplications=aboveApplications;
     if(enabled){context=ReadContext();Apply(window);}
 }
 inline bool SetFullscreenBypass(HWND window,bool bypass) {

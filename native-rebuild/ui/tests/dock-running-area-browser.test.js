@@ -84,8 +84,8 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         const groups=await page.locator('[data-settings-scope="dock"] .settings-group__body').evaluateAll(boxes=>boxes.map(box=>
           [...box.querySelectorAll('[data-action],[data-dock-material],[data-dock-summon-shortcut]')].map(control=>
             control.dataset.action||control.dataset.dockMaterial||'shortcut')));
-        assert.deepEqual(groups,[['liquid-glass','frosted-glass','none'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],['dock-show-start-menu','dock-show-running','dock-system-tray'],
-          ['dock-summon-enabled','shortcut','dock-summon-clear']]);
+        assert.deepEqual(groups,[['liquid-glass','frosted-glass','none'],['dock-animation','dock-animateRestore','dock-animateLaunch','dock-animateClose'],['dock-launchpad-enabled'],['dock-show-start-menu','dock-show-running','dock-system-tray','dock-always-on-top'],
+          ['shortcut','dock-summon-clear']]);
         const motion=page.locator('[data-action="dock-animation"]');
         const options=page.locator('[data-dock-animation-options]');
         assert.equal(await options.isVisible(),false);
@@ -196,10 +196,8 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         await capture('reflection');await openSettings();
 
         const recorder=page.locator('[data-dock-summon-shortcut]'),clear=page.locator('[data-action="dock-summon-clear"]');
-        assert.ok(await recorder.isHidden());
         assert.equal(await page.locator('details.settings-group > summary').count(),0);
-        await page.locator('[data-action="dock-summon-enabled"]').click();await page.evaluate(()=>runningAreaFixture.reply());
-        assert.ok(await recorder.isVisible());assert.match(await recorder.innerText(),/Insert/i);
+        assert.ok(await recorder.isVisible());assert.ok(await clear.isHidden(),'no shortcut by default');
         await recorder.click();await recorder.press('Control+Alt+K');
         assert.equal(await page.evaluate(()=>runningAreaFixture.pending),'v1|dock|summonShortcut|843');
         await page.evaluate(()=>runningAreaFixture.reply());assert.match(await recorder.innerText(),/K/);

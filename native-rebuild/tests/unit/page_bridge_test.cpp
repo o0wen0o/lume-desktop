@@ -26,10 +26,12 @@ void TestExactVersionedCommands() {
     Expect(ParsePageCommand(L"v1|dynamicIsland|countdownStyle|anniversary") == PageCommand::Invalid &&
            ParsePageCommand(L"v1|dynamicIsland|countdownStyle|unknown") == PageCommand::Invalid,
            "unknown countdown style is rejected");
-    Expect(ParsePageCommand(L"v1|dock|summonEnabled|true") == PageCommand::DockSummonEnable,
-           "Dock summon enable command");
-    Expect(ParsePageCommand(L"v1|dock|summonEnabled|false") == PageCommand::DockSummonDisable,
-           "Dock summon disable command");
+    Expect(ParsePageCommand(L"v1|dock|summonEnabled|true") == PageCommand::Invalid &&
+           ParsePageCommand(L"v1|dock|summonEnabled|false") == PageCommand::Invalid,
+           "Dock shortcut has no separate switch");
+    Expect(ParsePageCommand(L"v1|dock|alwaysOnTop|true") == PageCommand::DockAlwaysOnTopOn &&
+           ParsePageCommand(L"v1|dock|alwaysOnTop|false") == PageCommand::DockAlwaysOnTopOff,
+           "Dock always-on-top commands");
     Expect(ParsePageCommand(L"v1|dock|summonCapture|true") == PageCommand::DockSummonCaptureBegin &&
            ParsePageCommand(L"v1|dock|summonCapture|false") == PageCommand::DockSummonCaptureEnd,
            "Dock shortcut recording pauses and resumes global registration");

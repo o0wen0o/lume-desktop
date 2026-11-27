@@ -8,7 +8,7 @@ import {setLanguage} from '../localization.js';
 import {dockPage,dockStatus,validDockState,validDockSummonShortcut,dockSummonShortcutFromEvent,dockSummonShortcutDefault} from '../dock.js';
 
 const snapshot=(fields={})=>({version:1,type:'dock-state',enabled:false,running:false,material:'liquid-glass',reflection:false,systemTray:false,
-  summonEnabled:false,summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,
+  summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,
   position:50,bottomOffset:0,iconSpacing:10,
   pinned:0,added:0,materialStatus:'inactive',loadStatus:'fresh',error:'',result:'snapshot',saved:false,...fields});
 
@@ -75,7 +75,7 @@ test('dock state reducer tracks saving, results and errors',()=>{
   let state=reduce(initialState(),{type:'request',scope:'dock',key:'enabled',value:true});
   assert.equal(state.dockStatus,'saving');
   state=reduce(state,{type:'host',message:snapshot({enabled:true,running:true,pinned:2,result:'applied',saved:true,loadStatus:'loaded'})});
-  assert.equal(state.dockStatus,'saved');assert.deepEqual(state.dock,{screen:1,screenCount:1,enabled:true,running:true,material:'liquid-glass',reflection:false,reflectionRatio:50,reflectionTransparency:50,showRunning:true,runningPreview:false,animation:false,animateRestore:true,animateLaunch:true,animateClose:true,animationDuration:400,showStartMenu:true,launchpadEnabled:true,edge:'bottom',systemTray:false,summonEnabled:false,summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,position:50,positionMode:'center',positionOffset:0,bottomOffset:0,iconSpacing:10,launchpadScale:100,launchpadIconScale:100,pinned:2,added:0});
+  assert.equal(state.dockStatus,'saved');assert.deepEqual(state.dock,{screen:1,screenCount:1,enabled:true,running:true,material:'liquid-glass',reflection:false,reflectionRatio:50,reflectionTransparency:50,showRunning:true,runningPreview:false,animation:false,animateRestore:true,animateLaunch:true,animateClose:true,animationDuration:400,showStartMenu:true,launchpadEnabled:true,edge:'bottom',systemTray:false,alwaysOnTop:false,summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,position:50,positionMode:'center',positionOffset:0,bottomOffset:0,iconSpacing:10,launchpadScale:100,launchpadIconScale:100,pinned:2,added:0});
   state=reduce(state,{type:'host',message:snapshot({error:'limit'})});
   assert.equal(state.dockStatus,'error');assert.match(dockStatus(state),/上限/);
   assert.equal(reduce(initialState(),{type:'unavailable',scope:'all'}).dockStatus,'unavailable');
@@ -156,10 +156,10 @@ test('Dock settings place control center after running apps and omit launchpad c
   assert.match(settings,/data-action="dock-reset"/);
   assert.doesNotMatch(settings,/id="dock-icon-scale"|data-dock-summary/);
   const runAt=settings.indexOf('data-action="dock-show-running"'),centerAt=settings.indexOf('data-action="dock-system-tray"');
-  const summonAt=settings.indexOf('data-action="dock-summon-enabled"');
-  assert.ok(runAt>=0&&runAt<centerAt&&centerAt<summonAt,'control center follows the running-area setting');
+  const topAt=settings.indexOf('data-action="dock-always-on-top"'),shortcutAt=settings.indexOf('data-dock-summon-shortcut');
+  assert.ok(runAt>=0&&runAt<centerAt&&centerAt<topAt&&topAt<shortcutAt,'control center follows the running-area setting; always on top ends the display group');
   assert.match(settings,/class="dock-shortcut-field"/);
-  assert.match(settings,/data-dock-summon-shortcut[^>]*>Win \+ Insert<\/button>/);
+  assert.match(settings,/data-dock-summon-shortcut[^>]*data-empty[^>]*>点击设置快捷键<\/button>/);
   assert.match(settings,/data-action="dock-summon-clear"/);
   assert.doesNotMatch(settings,/class="setting-help"|未设置快捷键，不会唤出 Dock|No shortcut set/);
   const dock=dockPage(state);
@@ -203,13 +203,12 @@ test('Dock sidebar has distinct localized navigation and the generated icon fami
     }
   } finally {setLanguage('zh-CN');}
 });
-test('Dock summon is opt-in and only accepts safe registered shortcuts',()=>{
+test('Dock shortcut defaults to empty and only accepts safe registered shortcuts',()=>{
   const state=initialState();
-  assert.equal(state.dock.summonEnabled,false);
-  assert.equal(dockSummonShortcutDefault,2093);
+  assert.equal(dockSummonShortcutDefault,0);
   assert.equal(state.dock.summonShortcutCode,dockSummonShortcutDefault);
   assert.equal(validDockSummonShortcut(dockSummonShortcutDefault),true);
-  assert.equal(validDockState(snapshot({summonEnabled:true})),true,'enabled without a key remains inactive');
+  assert.equal(validDockState(snapshot({summonEnabled:true})),false,'the retired switch is not part of the state');
   assert.equal(validDockSummonShortcut(0),true);
   assert.equal(validDockSummonShortcut(800),true,'Ctrl+Alt+Space');
   assert.equal(validDockSummonShortcut(2592),true,'Win+Ctrl+Space');
@@ -219,13 +218,38 @@ test('Dock summon is opt-in and only accepts safe registered shortcuts',()=>{
   assert.equal(dockSummonShortcutFromEvent({key:' ',keyCode:32,ctrlKey:true,altKey:true}),800);
   assert.equal(dockSummonShortcutFromEvent({key:' ',keyCode:32,ctrlKey:true}),544);
   const sent=[],bridge=createBridge({postMessage:value=>sent.push(value)});
-  assert.equal(bridge.send('dock','summonEnabled',true),true);
+  assert.equal(bridge.send('dock','summonEnabled',true),false);
   assert.equal(bridge.send('dock','summonCapture',true),true);
   assert.equal(bridge.send('dock','summonShortcut',800),true);
   assert.equal(bridge.send('dock','summonShortcut',544),true);
   assert.equal(bridge.send('dock','summonShortcut',0),true);
-  assert.deepEqual(sent,['v1|dock|summonEnabled|true','v1|dock|summonCapture|true',
+  assert.deepEqual(sent,['v1|dock|summonCapture|true',
     'v1|dock|summonShortcut|800','v1|dock|summonShortcut|544','v1|dock|summonShortcut|0']);
+});
+test('Dock always-on-top defaults off and round-trips through the bridge',()=>{
+  const state=initialState();
+  assert.equal(state.dock.alwaysOnTop,false);
+  assert.equal(validDockState(snapshot({alwaysOnTop:true})),true);
+  assert.equal(validDockState(snapshot({alwaysOnTop:'yes'})),false);
+  const pinned=reduce(state,{type:'host',message:snapshot({enabled:true,running:true,alwaysOnTop:true,result:'applied',saved:true,loadStatus:'loaded'})});
+  assert.equal(pinned.dock.alwaysOnTop,true);
+  const sent=[],bridge=createBridge({postMessage:value=>sent.push(value)});
+  assert.equal(bridge.send('dock','alwaysOnTop',true),true);
+  assert.equal(bridge.send('dock','alwaysOnTop',false),true);
+  assert.equal(bridge.send('dock','alwaysOnTop',1),false);
+  assert.deepEqual(sent,['v1|dock|alwaysOnTop|true','v1|dock|alwaysOnTop|false']);
+});
+test('Dock shortcut group has fixed wording, no switch, and always on top ends the display group',()=>{
+  const base=initialState();
+  const page=alwaysOnTop=>dockPage({...base,dock:{...base.dock,enabled:true,running:true,alwaysOnTop}},'settings');
+  for(const pinned of [false,true]) {
+    assert.match(page(pinned),/<h2>Dock 快捷键<\/h2>/);
+    assert.match(page(pinned),/<label for="dock-summon-key">快捷键<\/label>/);
+    assert.doesNotMatch(page(pinned),/dock-summon-enabled|唤出/);
+  }
+  assert.match(page(false),/<button[^>]*data-dock-summon-shortcut[^>]*data-empty/,'empty by default');
+  const html=page(false),display=html.slice(html.indexOf('<h2>显示</h2>'),html.indexOf('<h2>Dock 快捷键</h2>'));
+  assert.ok(display.lastIndexOf('dock-always-on-top')>display.lastIndexOf('<div class="setting-row'),'always on top is the last display row');
 });
 test('Dock validates and restores both saved reflection percentages',()=>{
   const message=snapshot({material:'none',reflection:true,reflectionRatio:80,reflectionTransparency:18,iconScale:120});

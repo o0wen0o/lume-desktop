@@ -194,7 +194,7 @@ bool Encode(const Preferences& value, std::string& output) {
                          {"systemTray", value.systemTray}, {"controlCenter", value.controlCenter}, {"showRunning", value.showRunning}, {"runningPreview", value.runningPreview},
                          {"animation",value.animation},{"animateRestore",value.animateRestore},{"animateLaunch",value.animateLaunch},
                          {"animateClose",value.animateClose},{"animationDuration",value.animationDuration},
-                         {"screen", value.screen}, {"summonEnabled", value.summonEnabled}, {"summonShortcutCode", value.summonShortcutCode},
+                         {"screen", value.screen}, {"summonEnabled", value.summonShortcutCode != 0}, {"alwaysOnTop", value.alwaysOnTop}, {"summonShortcutCode", value.summonShortcutCode},
                          {"iconScale", value.iconScale},
                          {"launchpadScale",value.launchpadScale},{"launchpadIconScale",value.launchpadIconScale},
                          {"launchpadMaximized", value.launchpadMaximized}, {"removed", value.removed},
@@ -227,7 +227,7 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
         optional += json.contains("showStartMenu") ? 1 : 0;
         optional += json.contains("animationDuration") ? 1 : 0;
         optional += json.contains("edge") ? 1 : 0;
-        for (const auto* key : {"transparent", "reflection", "systemTray", "controlCenter", "showRunning", "runningPreview", "animation", "animateRestore", "animateLaunch", "animateClose", "launchpadEnabled", "summonEnabled", "summonShortcutCode", "iconScale", "position", "positionMode", "positionOffset", "bottomOffset", "iconSpacing","launchpadScale","launchpadIconScale",
+        for (const auto* key : {"transparent", "reflection", "systemTray", "controlCenter", "showRunning", "runningPreview", "animation", "animateRestore", "animateLaunch", "animateClose", "launchpadEnabled", "summonEnabled", "alwaysOnTop", "summonShortcutCode", "iconScale", "position", "positionMode", "positionOffset", "bottomOffset", "iconSpacing","launchpadScale","launchpadIconScale",
                                 "screen", "lumeVisible", "lumePosition", "reflectionRatio", "reflectionTransparency"})
             optional += json.contains(key) ? 1 : 0;
         if (json.size() != 5u + optional || !json.contains("version") || json.at("version") != 1 ||
@@ -235,7 +235,7 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
         Preferences value;
         value.enabled = json.at("enabled").get<bool>();
         value.frosted = json.at("frosted").get<bool>();
-        for (const auto* key : {"transparent", "reflection", "systemTray", "controlCenter", "showRunning", "runningPreview", "animation", "animateRestore", "animateLaunch", "animateClose", "launchpadEnabled", "summonEnabled"})
+        for (const auto* key : {"transparent", "reflection", "systemTray", "controlCenter", "showRunning", "runningPreview", "animation", "animateRestore", "animateLaunch", "animateClose", "launchpadEnabled", "summonEnabled", "alwaysOnTop"})
             if (json.contains(key) && !json.at(key).is_boolean()) return false;
         if (json.contains("transparent")) value.transparent = json.at("transparent").get<bool>();
         if (json.contains("reflection")) value.reflection = json.at("reflection").get<bool>();
@@ -266,12 +266,17 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
             if (!screen.is_number_integer() || screen < -1 || screen > 64) return false;
             value.screen = screen.get<int>();
         }
-        if (json.contains("summonEnabled")) value.summonEnabled = json.at("summonEnabled").get<bool>();
+        if (json.contains("alwaysOnTop")) value.alwaysOnTop = json.at("alwaysOnTop").get<bool>();
         if (json.contains("summonShortcutCode")) {
             if (!json.at("summonShortcutCode").is_number_integer() || json.at("summonShortcutCode") < 0 ||
                 json.at("summonShortcutCode") > 4095) return false;
             value.summonShortcutCode = json.at("summonShortcutCode").get<unsigned>();
+            if (!ValidSummonShortcut(value.summonShortcutCode)) return false;
         }
+        // The separate summon switch is gone: a recorded shortcut is the switch.
+        // Files from before kept a (default Win+Insert) code while switched off;
+        // read those as no shortcut so upgrading registers nothing new.
+        if (!json.contains("summonEnabled") || !json.at("summonEnabled").get<bool>()) value.summonShortcutCode = 0;
         for (const auto& field : {std::pair{"positionMode", &value.positionMode},
                                   std::pair{"positionOffset", &value.positionOffset}}) {
             if (!json.contains(field.first)) continue;

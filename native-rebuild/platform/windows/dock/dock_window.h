@@ -28,6 +28,7 @@ struct DockAppearance {
     int iconSpacing = dock::DefaultIconSpacing;
     std::optional<DisplayMonitor> monitor;
     bool animation = false;
+    bool alwaysOnTop = false;  // above applications instead of at desktop level
 };
 struct DockSystemTrayStatus {
     std::wstring time;
@@ -103,6 +104,9 @@ public:
     // Explorer can hide/recreate its desktop band while the Dock is running.
     bool LayersVisible() const;
     void RefreshDesktopLayer();
+    // Always on top only: hide or show the Dock. False (nothing changed) when
+    // it is not pinned or fullscreen protection already hides it.
+    bool ToggleHidden();
     RECT ScreenBounds() const; // the glass bar
     WidgetMaterialState MaterialState() const;
     // Width of the bar at rest.

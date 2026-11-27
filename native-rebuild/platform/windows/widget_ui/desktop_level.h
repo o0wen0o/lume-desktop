@@ -45,6 +45,13 @@ inline bool InDesktopLayer(HWND window) {
     const HWND owner = SurfaceOwner(window);
     return owner && IsDesktopWidget(owner);
 }
+// The part of the layer other widgets may be stacked against. A desktop
+// window raised into the topmost band (a summoned or always-on-top Dock and
+// its glass) is not an anchor: inserting after it would promote the widget.
+inline bool InDesktopBand(HWND window) {
+    return InDesktopLayer(window) &&
+           !(IsWindowVisible(window) && (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST));
+}
 inline bool AtBottom(HWND window) { return GetPropW(window, lume::window_ids::DesktopBottomProp) != nullptr; }
 // Fixed bands inside the desktop layer, bottom to top: decorations that only
 // show (the spectrum), ordinary widgets, the icon organizer, the Dock. A click
@@ -66,7 +73,7 @@ inline bool SameFamily(HWND window, HWND other) { return other == window || Surf
 inline HWND BandCeiling(HWND window, HWND host) {
     if (!host) return nullptr;
     const auto band = BandOf(window);
-    for (HWND above = GetWindow(host, GW_HWNDPREV); above && InDesktopLayer(above); above = GetWindow(above, GW_HWNDPREV)) {
+    for (HWND above = GetWindow(host, GW_HWNDPREV); above && InDesktopBand(above); above = GetWindow(above, GW_HWNDPREV)) {
         if (!IsWindowVisible(above) || SameFamily(window, above)) continue;
         if (BandOf(above) > band) return above;
     }
@@ -76,7 +83,7 @@ inline HWND BandCeiling(HWND window, HWND host) {
 inline bool BandViolated(HWND window, HWND host) {
     if (!host) return false;
     const auto band = BandOf(window);
-    for (HWND above = GetWindow(host, GW_HWNDPREV); above && above != window && InDesktopLayer(above);
+    for (HWND above = GetWindow(host, GW_HWNDPREV); above && above != window && InDesktopBand(above);
          above = GetWindow(above, GW_HWNDPREV))
         if (IsWindowVisible(above) && !SameFamily(window, above) && BandOf(above) > band) return true;
     return false;
@@ -366,7 +373,7 @@ inline void Place(HWND window, bool show, bool raise) {
             DWORD pid = 0;
             GetWindowThreadProcessId(above, &pid);
             if (pid == GetCurrentProcessId()) {
-                if (InDesktopLayer(above)) { anchor = above; break; }
+                if (InDesktopBand(above)) { anchor = above; break; }
                 continue;
             }
             if ((GetWindowLongW(above, GWL_STYLE) & WS_CAPTION) == WS_CAPTION) break;
@@ -392,7 +399,7 @@ inline void Place(HWND window, bool show, bool raise) {
     // surface would then jump back (flicker).
     const bool reorder = raise || BandViolated(window, host);
     HWND after = GetWindow(host, GW_HWNDPREV);
-    for (; after && InDesktopLayer(after); after = GetWindow(after, GW_HWNDPREV)) {
+    for (; after && InDesktopBand(after); after = GetWindow(after, GW_HWNDPREV)) {
         if (after != window || Above(window, ceiling) || reorder) continue;
         if (show && !IsWindowVisible(window)) {
             // ShowWindow(SW_SHOWNA) raises a hidden top-level window to the

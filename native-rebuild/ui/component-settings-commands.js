@@ -25,7 +25,7 @@ const toggles={
   'dock-launchpad-enabled':['dock','launchpadEnabled','launchpadEnabled'],
   'dock-show-start-menu':['dock','showStartMenu','showStartMenu'],
   'dock-system-tray':['dock','systemTray','systemTray'],
-  'dock-summon-enabled':['dock','summonEnabled','summonEnabled'],
+  'dock-always-on-top':['dock','alwaysOnTop','alwaysOnTop'],
   'icons-autoHide':['icons','autoHide','enableAutoHide'],'icons-restoreOnInput':['icons','restoreOnInput','showIconsOnAnyInput'],
   'taskbar-transparent':['taskbar','transparent','transparentTaskbar'],'taskbar-autoHide':['taskbar','autoHide','autoHideTaskbar'],
   ...Object.fromEntries(['restore','launch','multiMonitor','unhideTaskbar'].map(key=>[`minimize-${key}`,['minimize',key,key]])),

@@ -477,21 +477,38 @@ int main() {
               MotionKey(windowItem) != MotionKey(other), "motion keys");
     }
     {
-        Check(!Preferences{}.summonEnabled && Preferences{}.summonShortcutCode == 2093,
-              "Dock summon defaults off with Win+Insert selected");
+        Check(Preferences{}.summonShortcutCode == 0, "Dock shortcut defaults to empty");
         Check(ValidSummonShortcut(0) && ValidSummonShortcut(2093) && ValidSummonShortcut(544) && ValidSummonShortcut(800),
               "Win+Insert default and custom summon shortcuts are valid");
         Check(!ValidSummonShortcut(371) && !ValidSummonShortcut(2130) && !ValidSummonShortcut(123),
               "Alt+F4, Win+R and F12 are unavailable for Dock summon");
         Preferences summon;
-        summon.summonEnabled = true;
         summon.summonShortcutCode = 544;
         std::string encoded;
         Preferences reopened;
-        Check(Encode(summon, encoded) && Decode(encoded, reopened, key) && reopened.summonEnabled &&
-              reopened.summonShortcutCode == 544, "Dock summon setting and shortcut persist");
+        Check(Encode(summon, encoded) && Decode(encoded, reopened, key) &&
+              reopened.summonShortcutCode == 544, "Dock shortcut persists");
+        Check(Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"summonEnabled":false,"summonShortcutCode":2093})", reopened, key) &&
+              reopened.summonShortcutCode == 0, "a switched-off summon from older files upgrades to no shortcut");
+        Check(Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"summonShortcutCode":2093})", reopened, key) &&
+              reopened.summonShortcutCode == 0, "older files without the switch were off and upgrade to no shortcut");
+        Check(Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"summonEnabled":true,"summonShortcutCode":544})", reopened, key) &&
+              reopened.summonShortcutCode == 544, "an enabled summon keeps its shortcut");
         Check(!Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"summonShortcutCode":371})", reopened, key),
               "reserved Dock summon shortcut is rejected from preferences");
+    }
+    {
+        Check(!Preferences{}.alwaysOnTop, "Dock stays at desktop level by default");
+        Preferences onTop;
+        onTop.alwaysOnTop = true;
+        std::string encoded;
+        Preferences reopened;
+        Check(Encode(onTop, encoded) && Decode(encoded, reopened, key) && reopened.alwaysOnTop,
+              "Dock always-on-top persists");
+        Check(Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[]})", reopened, key) &&
+              !reopened.alwaysOnTop, "older preferences without alwaysOnTop stay at desktop level");
+        Check(!Decode(R"({"version":1,"enabled":false,"frosted":false,"pinned":[],"added":[],"alwaysOnTop":1})", reopened, key),
+              "non-boolean alwaysOnTop is rejected");
     }
     if (failures) return 1;
     std::cout << "dock model passed\n";

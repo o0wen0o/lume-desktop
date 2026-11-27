@@ -592,6 +592,7 @@ struct DockWindow::Impl {
             visible = false;
             return false;
         }
+        desktopLayer.SetPinned(look.alwaysOnTop);
         RestackVisible();
         Animate();
         return true;
@@ -910,8 +911,8 @@ struct DockWindow::Impl {
         PresentPreviewFrame();
         if (previewIndex == None) return;
         if (opening) {
-            const bool summoned = desktopLayer.Summoned();
-            SetWindowPos(preview, summoned ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+            const bool raised = desktopLayer.Summoned() || desktopLayer.Pinned();
+            SetWindowPos(preview, raised ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
                          SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
         }
         if (previewSlideStart) Animate();
@@ -1609,6 +1610,14 @@ HWND DockWindow::Handle() const { return impl_->icons; }
 HWND DockWindow::BarHandle() const { return impl_->bar; }
 bool DockWindow::Visible() const { return impl_->visible; }
 void DockWindow::RefreshDesktopLayer() { impl_->RestackVisible(); }
+bool DockWindow::ToggleHidden() {
+    auto& layer = impl_->desktopLayer;
+    if (!impl_->visible || !impl_->icons || !impl_->bar || !layer.Pinned()) return false;
+    if (!layer.Hidden() && layer.Covered()) return false;
+    layer.SetHidden(!layer.Hidden());
+    impl_->RestackVisible();
+    return true;
+}
 bool DockWindow::LayersVisible() const {
     // Hidden under a maximized window still counts: it returns by itself.
     return impl_->visible && impl_->icons && impl_->bar &&

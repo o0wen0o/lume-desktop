@@ -87,6 +87,10 @@ void DockDesktopLayer::Start(HWND icons, HWND bar) {
     icons_ = icons;
     bar_ = bar;
     watchers.push_back(this);
+    if (pinned_) {
+        window_layer::ConfigureDesktop(icons_, true);
+        window_layer::ConfigureDesktop(bar_, true);
+    }
     constexpr DWORD ranges[][2]{{EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND},
         {EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND},
         {EVENT_OBJECT_DESTROY, EVENT_OBJECT_REORDER},
@@ -104,7 +108,7 @@ void DockDesktopLayer::Stop() {
     if (icons_) KillTimer(icons_, FallbackTimer);
     watchers.erase(std::remove(watchers.begin(), watchers.end(), this), watchers.end());
     icons_ = bar_ = nullptr;
-    pending_ = covered_ = fallback_ = summoned_ = false;
+    pending_ = covered_ = fallback_ = summoned_ = hidden_ = protected_ = false;
 }
 void DockDesktopLayer::Request() {
     if (!pending_ && icons_ && (covered_ || IsWindowVisible(icons_) || IsWindowVisible(bar_) || window_layer::WantsDesktop(icons_)))
@@ -129,7 +133,7 @@ void CALLBACK DockDesktopLayer::Event(HWINEVENTHOOK hook, DWORD event, HWND wind
 void DockDesktopLayer::Place() {
     if (!icons_ || !bar_) return;
     if (summoned_) {
-        covered_ = false;
+        covered_ = protected_ = false;
         KillTimer(icons_, FallbackTimer);
         for (const HWND window : {bar_, icons_}) {
             desktop_level::PlacementScope placement(window);
@@ -142,7 +146,7 @@ void DockDesktopLayer::Place() {
         // The shared foreground watcher resumes every display. An invisible
         // Dock needs neither its own recovery timer nor a desktop Z-order scan.
         KillTimer(icons_,FallbackTimer);
-        covered_=true;
+        covered_=true;protected_=false;
         window_layer::Apply(icons_);
         window_layer::Apply(bar_);
         return;
@@ -152,13 +156,8 @@ void DockDesktopLayer::Place() {
     // application ceiling and visibility are restored as the same pair below.
     if (desktop_level::DesktopForeground() && !window_layer::Suppressed(icons_) && IsIconic(bar_))
         ShowWindow(bar_, SW_SHOWNOACTIVATE);
-    if (const bool covered = FullscreenProtected(bar_); covered != covered_) {
-        covered_ = covered;
-        // Recheck while protected so a missed foreground event cannot leave it hidden.
-        if (covered_) SetTimer(icons_, FallbackTimer, 700, nullptr);
-        else if (fallback_) SetTimer(icons_, FallbackTimer, 1500, nullptr);
-        else KillTimer(icons_, FallbackTimer);
-    }
+    if (pinned_) { PlacePinned(); return; }
+    UpdateCovered();
     const HWND host = desktop_level::Host();
     const HWND ceiling = covered_ ? nullptr : ApplicationCeiling(host);
     // Explorer destroys many child/IME HWNDs while navigating. A queued
@@ -237,6 +236,54 @@ void DockDesktopLayer::Place() {
     }
     desktop_level::KeepOwnedGlassBelow(bar_);
 }
+void DockDesktopLayer::UpdateCovered() {
+    const bool fullscreen = FullscreenProtected(bar_);
+    covered_ = fullscreen || (pinned_ && hidden_);
+    if (fullscreen != protected_) {
+        protected_ = fullscreen;
+        // Recheck while protected so a missed foreground event cannot leave it hidden.
+        if (protected_) SetTimer(icons_, FallbackTimer, 700, nullptr);
+        else if (fallback_) SetTimer(icons_, FallbackTimer, 1500, nullptr);
+        else KillTimer(icons_, FallbackTimer);
+    }
+}
+void DockDesktopLayer::PlacePinned() {
+    UpdateCovered();
+    for (const HWND window : {icons_, bar_}) {
+        if ((IsWindowVisible(window)!=FALSE)==!covered_) continue;
+        desktop_level::PlacementScope placement(window);
+        SetWindowPos(window, nullptr, 0, 0, 0, 0, Flags | SWP_NOZORDER | (covered_ ? SWP_HIDEWINDOW : SWP_SHOWWINDOW));
+    }
+    if (covered_) return;
+    if (IsIconic(icons_)) ShowWindow(icons_, SW_SHOWNOACTIVATE);
+    if (IsIconic(bar_)) ShowWindow(bar_, SW_SHOWNOACTIVATE);
+    // Raise only when the pair left the topmost band or split. Re-raising on
+    // every foreground change would keep fighting the island and taskbar.
+    if (!(GetWindowLongPtrW(icons_,GWL_EXSTYLE)&WS_EX_TOPMOST) ||
+        !(GetWindowLongPtrW(bar_,GWL_EXSTYLE)&WS_EX_TOPMOST) || NextVisible(icons_)!=bar_) {
+        for (const HWND window : {bar_, icons_}) {
+            desktop_level::PlacementScope placement(window);
+            SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, Flags | SWP_SHOWWINDOW);
+        }
+        desktop_level::PlacementScope placement(bar_);
+        SetWindowPos(bar_, icons_, 0, 0, 0, 0, Flags | SWP_SHOWWINDOW);
+        desktop_level::KeepOwnedGlassBelow(bar_);
+        return;
+    }
+    const HWND below=NextVisible(bar_);
+    if (!below || desktop_level::SurfaceOwner(below)!=bar_)
+        desktop_level::KeepOwnedGlassBelow(bar_);
+}
+void DockDesktopLayer::SetPinned(bool pinned) {
+    if (pinned_ == pinned) return;
+    pinned_ = pinned;
+    if (!pinned_) hidden_ = false;
+    if (!icons_ || !bar_) return;
+    window_layer::ConfigureDesktop(icons_, pinned);
+    window_layer::ConfigureDesktop(bar_, pinned);
+    // The caller restacks next (DockWindow::RestackVisible). Unpinning leaves
+    // the pair topmost until then; the resident path demotes it.
+}
 bool DockDesktopLayer::Summon() {
     if (!icons_ || !bar_) return false;
     if (!window_layer::SetFullscreenBypass(icons_, true)) return false;
@@ -245,7 +292,7 @@ bool DockDesktopLayer::Summon() {
         return false;
     }
     summoned_ = true;
-    covered_ = false;
+    covered_ = protected_ = false;
     KillTimer(icons_, FallbackTimer);
     bool ok = true;
     for (const HWND window : {bar_, icons_}) {

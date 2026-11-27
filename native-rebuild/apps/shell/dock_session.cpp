@@ -423,6 +423,7 @@ struct DockSession::Impl {
         look.bottomOffset = value.bottomOffset;
         look.edge = value.edge;
         look.iconSpacing = value.iconSpacing;
+        look.alwaysOnTop = value.alwaysOnTop;
         return look;
     }
     static void ResetLook(dock::Preferences& value) {
@@ -468,7 +469,7 @@ struct DockSession::Impl {
             {"animateClose",prefs.animateClose},{"animationDuration",prefs.animationDuration}, {"iconScale", prefs.iconScale},
             {"reflectionRatio", prefs.reflectionRatio}, {"reflectionTransparency", prefs.reflectionTransparency},
             {"systemTray", dock::SystemTrayAvailable && prefs.controlCenter},
-            {"summonEnabled",prefs.summonEnabled}, {"summonShortcutCode",prefs.summonShortcutCode},
+            {"alwaysOnTop",prefs.alwaysOnTop}, {"summonShortcutCode",prefs.summonShortcutCode},
             {"summonHotkeyRegistered",summonHotkeyRegistered},
             {"launchpadScale",prefs.launchpadScale},{"launchpadIconScale",prefs.launchpadIconScale},
             {"launchpadMaximized",prefs.launchpadMaximized},{"launchpadRemoved",prefs.removed.size()},
@@ -603,7 +604,7 @@ struct DockSession::Impl {
         if (summonHotkeyRegistered && helper) UnregisterHotKey(helper, SummonHotkeyId);
         summonHotkeyRegistered = false;
         const auto code = prefs.summonShortcutCode;
-        if (!helper || summonCapturing || !prefs.enabled || !prefs.summonEnabled || !code) return;
+        if (!helper || summonCapturing || !prefs.enabled || !code) return;
         const unsigned encoded = code / 256;
         UINT modifiers = MOD_NOREPEAT;
         if (encoded & 1) modifiers |= MOD_ALT;
@@ -619,13 +620,16 @@ struct DockSession::Impl {
         if (wasSummoned) docks[summonedSlot]->RestoreDesktopLayer();
     }
     void BeginSummon() {
-        if (stopped || summonCapturing || !prefs.enabled || !prefs.summonEnabled ||
+        if (stopped || summonCapturing || !prefs.enabled ||
             !prefs.summonShortcutCode || !summonHotkeyRegistered) return;
         EndSummon();
         POINT cursor{};
         if (GetCursorPos(&cursor)) for (std::size_t slot = 0; slot < projected.size(); ++slot)
             if (PtInRect(&projected[slot].bounds, cursor)) { activeSlot = slot; break; }
         if (gameIdle) Refresh(true);
+        // Always on top: the shortcut hides or shows the Dock. Under fullscreen
+        // protection it still summons temporarily, as without the setting.
+        if (prefs.alwaysOnTop && ActiveDock().ToggleHidden()) return;
         summonedSlot = activeSlot;
         if (!ActiveDock().SummonTemporarily()) return;
         if (!summonMouseHook)
@@ -1352,8 +1356,8 @@ struct DockSession::Impl {
                 else return State(false, false);
                 break;
             case PageCommand::DockSystemTrayOff: next.controlCenter = false; break;
-            case PageCommand::DockSummonEnable: next.summonEnabled = true; break;
-            case PageCommand::DockSummonDisable: next.summonEnabled = false; break;
+            case PageCommand::DockAlwaysOnTopOn: next.alwaysOnTop = true; break;
+            case PageCommand::DockAlwaysOnTopOff: next.alwaysOnTop = false; break;
             case PageCommand::DockPositionModeCenter: next.positionMode = dock::PositionCenter; break;
             case PageCommand::DockPositionModeLeft: next.positionMode = dock::PositionLeft; break;
             case PageCommand::DockPositionModeRight: next.positionMode = dock::PositionRight; break;
