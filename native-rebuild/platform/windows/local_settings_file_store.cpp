@@ -154,6 +154,7 @@ std::string GetDockPreferencesPath() { return PreferencesPath(L"dock-preferences
 std::string GetDynamicIslandPreferencesPath() { return PreferencesPath(L"dynamic-island-preferences.json"); }
 std::string GetDesktopIconsPreferencesPath() { return PreferencesPath(L"desktop-icons-preferences.json"); }
 std::string GetTaskbarPreferencesPath() { return PreferencesPath(L"taskbar-state.json"); }
+std::string GetTaskbarCompanionPreferencesPath() { return PreferencesPath(L"taskbar-companion.json"); }
 std::string GetMinimizePreferencesPath() { return PreferencesPath(L"minimize-animation-preferences.json"); }
 std::string GetMusicPreferencesPath() { return PreferencesPath(L"music-preferences.json"); }
 std::string GetMusicBackgroundRootPath() { return PathUnderLume(L"MusicBackground", true); }

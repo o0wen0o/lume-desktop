@@ -20,6 +20,7 @@
 #include "apps/shell/organizer_session.h"
 #include "apps/shell/desktop_icons_session.h"
 #include "apps/shell/taskbar_session.h"
+#include "apps/shell/taskbar_companion_session.h"
 #include "apps/shell/minimize_animation_session.h"
 #include "apps/shell/music_preferences_session.h"
 #include "apps/shell/music_library_coordinator.h"
@@ -357,6 +358,7 @@ struct DesktopApplication::State {
         taskbar(instance,TaskbarConfiguration(this->options),
             Notifier(ManagerPage::Taskbar),
             nullptr,this->options.verification?this->options.verificationTaskbar:TaskbarRuntime::PortFactory{}),
+        taskbarCompanion(instance,this->options.taskbarCompanionPreferencesPath),
         minimize(instance,this->options.minimizePreferencesPath,
             Notifier(ManagerPage::MinimizeAnimation),
             nullptr,AnimationScope(this->options)),
@@ -368,7 +370,7 @@ struct DesktopApplication::State {
                     SetGamePreferences(settings);
                 }
                 Post(message);
-                if(!exiting){dynamicIsland.SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::TodoSheetWindow::SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::ControlCenterWindow::SetEnglish(applicationSettings.Preferences().language=="en");updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Wake();Wake();}
+                if(!exiting){dynamicIsland.SetEnglish(applicationSettings.Preferences().language=="en");taskbarCompanion.SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::TodoSheetWindow::SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::ControlCenterWindow::SetEnglish(applicationSettings.Preferences().language=="en");updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Wake();Wake();}
             },
             [this](bool balanced){return wallpaper.SetBalancedMode(balanced);}),
         wallpaper(instance,WallpaperOptions(this->options,applicationSettings.BalancedMode(),
@@ -646,6 +648,9 @@ struct DesktopApplication::State {
         lifecycle.Add({"organizer",210,start(organizer),stop(organizer),[this]{return organizer.Handle()!=nullptr;}});
         lifecycle.Add({"desktop-icons",200,start(desktopIcons),stop(desktopIcons),[this]{return desktopIcons.Running()||desktopIcons.HasRecovery();}});
         lifecycle.Add({"taskbar",310,start(taskbar),stop(taskbar),[this]{return taskbar.HasWork()||(taskbar.Preferences().enabled&&taskbar.Preferences().transparentTaskbar);}});
+        lifecycle.Add({"taskbar-companion",305,[this]{
+            taskbarCompanion.SetEnglish(applicationSettings.Preferences().language=="en");taskbarCompanion.Restore();
+        },[this]{taskbarCompanion.Shutdown();return true;},[this]{return taskbarCompanion.Running();}});
         lifecycle.Add({"minimize",300,[this]{if(options.minimizeVisible)minimize.Restore();},stop(minimize),[this]{return minimize.Running();}});
         lifecycle.Add({"radial",30,[this]{if(options.radialVisible)radial.Restore();},stop(radial),[this]{return radial.Running();}});
         lifecycle.Add({"dock",40,start(dock),stop(dock),[this]{return dock.Running()||dock.Snapshot().enabled;}});
@@ -974,6 +979,7 @@ struct DesktopApplication::State {
         Post(dynamicIsland.NotificationsState());
         Post(desktopIcons.State());
         Post(taskbar.State());
+        Post(taskbarCompanion.State());
         if(options.minimizeVisible)Post(minimize.State());
         const auto wallpaperState=wallpaper.State();
         if(!wallpaperState.empty())Post(wallpaperState);
@@ -1048,6 +1054,7 @@ struct DesktopApplication::State {
         else if(const auto dockMessage=dock.HandlePage(command)){Post(*dockMessage);Wake();}
         else if(const auto islandMessage=dynamicIsland.HandlePage(command)){Post(*islandMessage);Wake();}
         else if(const auto iconsMessage=desktopIcons.HandlePage(command)){Post(*iconsMessage);Wake();}
+        else if(const auto companionMessage=taskbarCompanion.HandlePage(command)){Post(*companionMessage);Wake();}
         else if(const auto next=ui::TaskbarPreferencesForPage(command,taskbar.Preferences())) {
             taskbar.Apply(*next);Post(taskbar.State());Wake();
         }
@@ -1171,6 +1178,7 @@ struct DesktopApplication::State {
     TodoBoard todoBoard{todos.get(),[this](const std::string& id,calendar::Date day){OpenIslandTodoEditor(id,day);}};
     DesktopIconsSession desktopIcons;
     TaskbarSession taskbar;
+    TaskbarCompanionSession taskbarCompanion;
     MinimizeAnimationSession minimize;
     ApplicationSettingsSession applicationSettings;
     WallpaperSession wallpaper;
@@ -1302,6 +1310,7 @@ int RunDesktopApplication(HINSTANCE instance){
     options.dynamicIslandPreferencesPath=lume::platform::windows::GetDynamicIslandPreferencesPath();
     options.desktopIconsPreferencesPath=lume::platform::windows::GetDesktopIconsPreferencesPath();
     options.taskbarPaths.stateFile=lume::platform::windows::GetTaskbarPreferencesPath();
+    options.taskbarCompanionPreferencesPath=lume::platform::windows::GetTaskbarCompanionPreferencesPath();
     if(!options.taskbarPaths.stateFile.empty())
         options.taskbarPaths.cacheRoot=std::filesystem::u8path(options.taskbarPaths.stateFile).parent_path()/L"native-taskbar-runtime";
     std::wstring executable(32768,L'\0');

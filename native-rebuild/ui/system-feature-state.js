@@ -8,12 +8,15 @@ export const initialSystemFeatureState = () => ({
     applying:false,pendingRecovery:false,taskbars:0,mode:"unavailable",effectStatus:'inactive',taskbarType:'unknown',stage:'',hresult:0,
     registeredTaskbars:0,backgrounds:0,appliedTaskbars:0,hideApplied:false,effectiveAutoHide:false,fullyHidden:false,autoHideDemand:false},
   taskbarStatus:"loading",taskbarError:"",taskbarLoadStatus:"fresh",taskbarRevision:0,taskbarRequestRevision:null,taskbarPending:null,
+  taskbarCompanion:{cornerClock:false,cornerClockSeconds:false,imeIndicator:false,cornerClockRunning:false,imeIndicatorRunning:false},
+  taskbarCompanionStatus:"loading",taskbarCompanionError:"",taskbarCompanionLoadStatus:"fresh",
   minimize:{enabled:false,running:false,durationMs:450,restore:true,launch:true,multiMonitor:false,
     unhideTaskbar:true,unhideDurationMs:450,engine:"modern",x64:false,x86:false,hosts:0,hooks:0,workers:0,systemError:0},
   minimizeStatus:"loading",minimizeError:"",minimizeLoadStatus:"fresh",
 });
 export const unavailableSystemFeatureState = () => ({
   taskbarStatus:'unavailable',taskbarRequestRevision:null,taskbarPending:null,
+  taskbarCompanionStatus:'unavailable',
   iconsStatus:'unavailable',minimizeStatus:'unavailable',
 });
 
@@ -35,11 +38,13 @@ export function reduceSystemFeatureState(state,event) {
         property&&typeof event.value==='boolean'?{[property]:event.value}:null;
       return {...state,taskbarStatus:'saving',taskbarRequestRevision:state.taskbarRevision,taskbarPending:pending};
     }
+    if(event.scope==='taskbarCompanion')return {...state,taskbarCompanionStatus:'saving'};
     if(event.scope==='minimize')return {...state,minimizeStatus:'saving'};
     if(event.scope==='icons')return {...state,iconsStatus:'saving'};
   }
   if(event.type==='unavailable') {
     if(event.scope==='taskbar')return {...state,taskbarStatus:'unavailable',taskbarRequestRevision:null,taskbarPending:null};
+    if(event.scope==='taskbarCompanion')return {...state,taskbarCompanionStatus:'unavailable'};
     if(event.scope==='minimize')return {...state,minimizeStatus:'unavailable'};
     if(event.scope==='icons')return {...state,iconsStatus:'unavailable'};
   }
@@ -67,6 +72,14 @@ export function reduceSystemFeatureState(state,event) {
         taskbarPending:pending?state.taskbarPending:null,
         taskbarError:m.error,taskbarLoadStatus:m.loadStatus,
         taskbarStatus:pending?"saving":failed?"error":completed?"applied":"idle"};
+    }
+    if(m.type==="taskbar-companion-state") {
+      const failed=!!m.error || m.loadStatus==="failed" ||
+        m.cornerClock!==m.cornerClockRunning || m.imeIndicator!==m.imeIndicatorRunning;
+      const {cornerClock,cornerClockSeconds,imeIndicator,cornerClockRunning,imeIndicatorRunning}=m;
+      return {...state,taskbarCompanion:{cornerClock,cornerClockSeconds,imeIndicator,cornerClockRunning,imeIndicatorRunning},
+        taskbarCompanionError:m.error,taskbarCompanionLoadStatus:m.loadStatus,
+        taskbarCompanionStatus:failed?"error":m.saved?"saved":m.loadStatus==="recovered"?"recovered":"idle"};
     }
     if(m.type==="minimize-state") {
       const failed=!!m.error || m.loadStatus==="failed" || m.enabled!==m.running;

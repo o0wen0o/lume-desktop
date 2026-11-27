@@ -294,3 +294,55 @@ test('taskbar status only mentions restoring when the feature is off',async()=>{
   const off={...base,taskbarError:'',taskbar:{...base.taskbar,enabled:false,running:false,pendingRecovery:true}};
   assert.match(taskbarStatus(off),/尚未完全恢复/);
 });
+
+const companionMessage=(fields={})=>({
+  version:1,type:'taskbar-companion-state',cornerClock:false,cornerClockSeconds:false,imeIndicator:false,
+  cornerClockRunning:false,imeIndicatorRunning:false,loadStatus:'fresh',error:'',saved:false,...fields,
+});
+
+test('taskbar companion commands and state are exact',()=>{
+  const sent=[],bridge=createBridge({postMessage:value=>sent.push(value)});
+  for(const key of ['cornerClock','cornerClockSeconds','imeIndicator'])
+    for(const value of [false,true])assert.equal(bridge.send('taskbarCompanion',key,value),true);
+  assert.deepEqual(sent.slice(0,2),['v1|taskbarCompanion|cornerClock|false','v1|taskbarCompanion|cornerClock|true']);
+  for(const args of [['taskbarCompanion','cornerClock','true'],['taskbarCompanion','imeOffset',500],
+    ['taskbarCompanion','reset'],['taskbarCompanion','imeIndicator',true,'extra'],['taskbar','cornerClock',true]])
+    assert.equal(bridge.send(...args),false,JSON.stringify(args));
+  assert.equal(validHostMessage(companionMessage()),true);
+  assert.equal(validHostMessage(companionMessage({cornerClock:true,cornerClockRunning:true,loadStatus:'loaded',saved:true})),true);
+  for(const fields of [{cornerClock:1},{cornerClockSeconds:'true'},{error:'busy'},{loadStatus:'unknown'},{extra:true}])
+    assert.equal(validHostMessage(companionMessage(fields)),false,JSON.stringify(fields));
+  const {saved,...missing}=companionMessage();
+  assert.equal(saved,false);
+  assert.equal(validHostMessage(missing),false);
+});
+
+test('taskbar companion state stays separate from the asynchronous taskbar apply state',()=>{
+  let state=reduce(initialState(),{type:'host',message:taskbarMessage({revision:3})});
+  const taskbarStatus=state.taskbarStatus;
+  state=reduce(state,{type:'request',scope:'taskbarCompanion',key:'cornerClock',value:true});
+  assert.equal(state.taskbarCompanionStatus,'saving');
+  assert.equal(state.taskbarStatus,taskbarStatus,'a companion request does not mark the taskbar as applying');
+  state=reduce(state,{type:'host',message:companionMessage({cornerClock:true,cornerClockRunning:true,loadStatus:'loaded',saved:true})});
+  assert.equal(state.taskbarCompanionStatus,'saved');
+  assert.equal(state.taskbarCompanion.cornerClock,true);
+  state=reduce(state,{type:'host',message:companionMessage({imeIndicator:true,imeIndicatorRunning:false,error:'start'})});
+  assert.equal(state.taskbarCompanionStatus,'error','a feature that did not start is never reported as saved');
+  state=reduce(state,{type:'host',message:companionMessage({error:'save'})});
+  assert.equal(state.taskbarCompanionStatus,'error');
+});
+
+test('taskbar page renders the corner clock and input indicator switches from companion state',()=>{
+  let state=reduce(initialState(),{type:'host',message:taskbarMessage()});
+  state=reduce(state,{type:'host',message:companionMessage({imeIndicator:true,imeIndicatorRunning:true,loadStatus:'loaded'})});
+  const html=taskbarPage(state);
+  assert.match(html,/data-action="taskbar-cornerClock"[^>]*aria-checked="false"|aria-checked="false"[^>]*data-action="taskbar-cornerClock"/);
+  assert.match(html,/data-action="taskbar-imeIndicator"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-action="taskbar-imeIndicator"/);
+  assert.equal((html.match(/class="status/g)||[]).length,1,'the companion group adds no second status line');
+  assert.match(html,/data-taskbar-corner-seconds hidden/,'the seconds switch only shows with the corner clock');
+  state=reduce(state,{type:'host',message:companionMessage({cornerClock:true,cornerClockRunning:true,cornerClockSeconds:true,loadStatus:'loaded'})});
+  const open=taskbarPage(state);
+  assert.doesNotMatch(open,/data-taskbar-corner-seconds hidden/);
+  assert.match(open,/data-action="taskbar-cornerClockSeconds"[^>]*aria-checked="true"|aria-checked="true"[^>]*data-action="taskbar-cornerClockSeconds"/);
+  assert.doesNotMatch(taskbarPage(state,'details'),/点击切换/);
+});

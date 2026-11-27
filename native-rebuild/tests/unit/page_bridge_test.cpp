@@ -58,6 +58,19 @@ void TestExactVersionedCommands() {
         L"v1|taskbar|hideBehavior|hidden",L"v1|taskbar|hideBehavior|true",L"v1|taskbar|hideBehavior|fully-hidden|extra",
         L"v1|taskbar|enabled|True",L"v1|taskbar|transparent|1",L"v1|minimize|engine|Modern"})
         Expect(ParsePageCommand(message)==PageCommand::Invalid,"system feature rejects invalid and noncanonical settings");
+    Expect(ParsePageCommand(L"v1|taskbarCompanion|cornerClock|true")==PageCommand::TaskbarCornerClockOn &&
+           ParsePageCommand(L"v1|taskbarCompanion|cornerClock|false")==PageCommand::TaskbarCornerClockOff &&
+           ParsePageCommand(L"v1|taskbarCompanion|cornerClockSeconds|true")==PageCommand::TaskbarCornerClockSecondsOn &&
+           ParsePageCommand(L"v1|taskbarCompanion|cornerClockSeconds|false")==PageCommand::TaskbarCornerClockSecondsOff &&
+           ParsePageCommand(L"v1|taskbarCompanion|imeIndicator|true")==PageCommand::TaskbarImeIndicatorOn &&
+           ParsePageCommand(L"v1|taskbarCompanion|imeIndicator|false")==PageCommand::TaskbarImeIndicatorOff,
+           "taskbar companion switches map to their commands");
+    for (const auto* message : {L"v1|taskbarCompanion|cornerClock|1",L"v1|taskbarCompanion|imeIndicator|True",
+        L"v1|taskbarCompanion|cornerClock|true|extra",L"v1|taskbarCompanion|imeOffset|500",L"v1|taskbar|cornerClock|true"})
+        Expect(ParsePageCommand(message)==PageCommand::Invalid,"taskbar companion rejects invalid commands");
+    Expect(!lume::ui::TaskbarPreferencesForPage(PageCommand::TaskbarCornerClockOn,{}) &&
+           !lume::ui::TaskbarPreferencesForPage(PageCommand::TaskbarImeIndicatorOff,{}),
+           "taskbar companion commands never mutate taskbar preferences");
     for(const int duration:{50,450,2000}) {
         const auto command=ParsePageCommand(L"v1|minimize|durationMs|"+std::to_wstring(duration));
         const auto next=lume::ui::MinimizePreferencesForPage(command,{});

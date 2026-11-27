@@ -7,7 +7,7 @@ import {almanacPage,almanacNotice,syncAlmanacControls} from './almanac.js';
 import {weatherPage,weatherNotice,syncWeatherControls} from './weather.js';
 import {organizerPage,organizerNotice,syncOrganizerControls} from './organizer.js';
 import {desktopIconsPage,desktopIconsNotice,syncDesktopIconsControls} from './desktop-icons.js';
-import {taskbarPage,taskbarNotice,syncTaskbarControls} from './taskbar.js';
+import {taskbarPage,taskbarNotice,syncTaskbarControls,taskbarCompanionNotice,syncTaskbarCompanionControls} from './taskbar.js';
 import {minimizePage,minimizeNotice,syncMinimizeControls} from './minimize.js';
 import {dockPage,dockNotice,syncDockControls} from './dock.js';
 import {islandPage,syncIslandControls} from './dynamic-island.js';
@@ -41,6 +41,8 @@ const pages=[
   {scope:'organizer',messages:['organizer-state'],render:organizerPage,sync:syncOrganizerControls,notice:organizerNotice},
   {scope:'icons',messages:['icons-state'],render:desktopIconsPage,sync:syncDesktopIconsControls,notice:desktopIconsNotice},
   {scope:'taskbar',messages:['taskbar-state'],render:taskbarPage,sync:syncTaskbarControls,notice:taskbarNotice},
+  // Rendered inside the taskbar page; its own scope keeps the async taskbar apply state separate.
+  {scope:'taskbarCompanion',messages:['taskbar-companion-state'],sync:syncTaskbarCompanionControls,notice:taskbarCompanionNotice},
   {scope:'minimize',messages:['minimize-state'],render:minimizePage,sync:syncMinimizeControls,notice:minimizeNotice},
   {scope:'dock',messages:['dock-state'],render:dockPage,sync:syncDockControls,notice:dockNotice},
   // Island preview and feedback remain in their dedicated app controller.

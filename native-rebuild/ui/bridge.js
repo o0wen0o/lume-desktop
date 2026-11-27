@@ -417,6 +417,12 @@ export function validHostMessage(m) {
       ['unavailable','classic','windows11-x64','windows11-arm64'].includes(m.mode) &&
       ['fresh','loaded','failed'].includes(m.loadStatus) && taskbarErrors.includes(m.error);
   }
+  if(m.type==='taskbar-companion-state') {
+    return exactKeys(m,['version','type','cornerClock','cornerClockSeconds','imeIndicator','cornerClockRunning','imeIndicatorRunning',
+      'loadStatus','error','saved']) &&
+      ['cornerClock','cornerClockSeconds','imeIndicator','cornerClockRunning','imeIndicatorRunning','saved'].every(key=>typeof m[key]==='boolean') &&
+      ['fresh','loaded','recovered','failed'].includes(m.loadStatus) && ['','save','start'].includes(m.error);
+  }
   if(m.type==='minimize-state') {
     return exactKeys(m,['version','type','enabled','running','durationMs','restore','launch','multiMonitor',
       'unhideTaskbar','unhideDurationMs','engine','x64','x86','hosts','hooks','workers','entries','pendingCleanup','loadStatus',
@@ -664,6 +670,8 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
         (kind === 'taskbar' && ((parts.length===2 && action==='reset') ||
           (parts.length===3 && ((['enabled','transparent','autoHide'].includes(action) && typeof value==='boolean') ||
             (action==='hideBehavior' && ['auto-hide','fully-hidden'].includes(value)))))) ||
+        (kind === 'taskbarCompanion' && parts.length===3 && ['cornerClock','cornerClockSeconds','imeIndicator'].includes(action) &&
+          typeof value==='boolean') ||
         (kind === 'minimize' && ((parts.length===2 && action==='reset') ||
           (parts.length===3 && ((['enabled','restore','launch','multiMonitor','unhideTaskbar'].includes(action) && typeof value==='boolean') ||
             (action==='durationMs' && integerIn(value,50,2000)) ||

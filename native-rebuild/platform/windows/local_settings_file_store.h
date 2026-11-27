@@ -29,6 +29,7 @@ std::string GetDockPreferencesPath();
 std::string GetDynamicIslandPreferencesPath();
 std::string GetDesktopIconsPreferencesPath();
 std::string GetTaskbarPreferencesPath();
+std::string GetTaskbarCompanionPreferencesPath();
 std::string GetMinimizePreferencesPath();
 std::string GetMusicPreferencesPath();
 std::string GetMusicBackgroundRootPath();

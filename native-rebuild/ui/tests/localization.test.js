@@ -80,8 +80,8 @@ const chineseBaseline = {
   "organizer-details": "49cfb35a21f44b7f60ef09b4c207efd7b162af5c1bafb3f29876c73d516b0778",
   "icons-settings": "7acae7caf6ce24272e789ad47a2c9f9a3e398bd4b3ae02a89ecc27b450f2604f",
   "icons-details": "939136ec66d8a861db6699002a0221828d8a8ccdeb4021f9ea05b93ce545324d",
-  "taskbar-settings": "ef22f6e900939938f2a46490b7d903ac8d9d8b5c6b76a28399f4a9d8c6ff2c5e",
-  "taskbar-details": "8fb60024a9054ab5e9d90d234cbc7cf16e8b9e00c38b9fe5173f4b999bbaaad3",
+  "taskbar-settings": "a94b673955463762ad210cb1563901d96321da6aa7a53ffb8aad4afbde9c443a",
+  "taskbar-details": "e8bdfdc040d8d85a0e373a99bdda88e523f066b15a1c569245f4af293d34e6a4",
   "minimize-settings": "71c4595e785b9caf8fe9064d40886d147247a8725945b31698926186b046b77d",
   "minimize-details": "4afb7df77bead42128feccb0189132b04d1dbf1440f38fd2c4d3693c32125be6",
 };

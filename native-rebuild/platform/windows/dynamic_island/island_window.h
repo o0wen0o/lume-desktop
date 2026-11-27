@@ -7,6 +7,7 @@
 #include "core/calendar/calendar_date.h"
 #include "core/performance/performance_metrics.h"
 #include "platform/windows/widget_ui/widget_canvas.h"
+#include "platform/windows/dynamic_island/island_calendar.h"
 #include <windows.h>
 #include <functional>
 #include <memory>
@@ -49,7 +50,6 @@ struct IslandNotification {
 enum class IslandSize { Small, Standard, Large };
 enum class IslandShape { Standard, Capsule };
 enum class IslandClockStyle { Simple, Progress, Digital, Date, Flip, Pixel };
-enum class IslandCalendarStyle { Default, ChineseAlmanac };
 enum class IslandCountdownStyle { Standard, Violet };
 // Playback includes an idle empty state; active reminders have their own view.
 enum class IslandPage { Music, Reminder };

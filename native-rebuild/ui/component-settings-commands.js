@@ -42,6 +42,9 @@ const toggles={
   'dock-always-on-top':['dock','alwaysOnTop','alwaysOnTop'],
   'icons-autoHide':['icons','autoHide','enableAutoHide'],'icons-restoreOnInput':['icons','restoreOnInput','showIconsOnAnyInput'],
   'taskbar-transparent':['taskbar','transparent','transparentTaskbar'],'taskbar-autoHide':['taskbar','autoHide','autoHideTaskbar'],
+  'taskbar-cornerClock':['taskbarCompanion','cornerClock','cornerClock'],
+  'taskbar-cornerClockSeconds':['taskbarCompanion','cornerClockSeconds','cornerClockSeconds'],
+  'taskbar-imeIndicator':['taskbarCompanion','imeIndicator','imeIndicator'],
   ...Object.fromEntries(['restore','launch','multiMonitor','unhideTaskbar'].map(key=>[`minimize-${key}`,['minimize',key,key]])),
 };
 const resets=new Map(['calendar','performance','spectrum','todayTodo','almanac','weather',

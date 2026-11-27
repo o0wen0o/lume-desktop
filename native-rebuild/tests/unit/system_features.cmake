@@ -44,6 +44,21 @@ foreach(kind controller store runtime session payload frameworks port visibility
   add_test(NAME ${target} COMMAND ${target})
   set_tests_properties(${target} PROPERTIES RUN_SERIAL TRUE TIMEOUT 60)
 endforeach()
+add_executable(lume-taskbar-companion-test taskbar_companion_test.cpp)
+target_link_libraries(lume-taskbar-companion-test PRIVATE lume-taskbar-core)
+add_executable(lume-taskbar-companion-session-test taskbar_companion_session_test.cpp)
+target_link_libraries(lume-taskbar-companion-session-test PRIVATE lume-taskbar-companion-session ole32)
+# The session test uses LumeGlass.dll for the indicator's frosted material.
+add_dependencies(lume-taskbar-companion-session-test lume-material-dll)
+foreach(target lume-taskbar-companion-test lume-taskbar-companion-session-test)
+  target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
+  set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+  lume_enable_native_warnings(${target})
+  add_test(NAME ${target} COMMAND ${target})
+endforeach()
+set_tests_properties(lume-taskbar-companion-test PROPERTIES TIMEOUT 30 LABELS "taskbar;taskbar-companion")
+# Shows real topmost windows on the current desktop.
+set_tests_properties(lume-taskbar-companion-session-test PROPERTIES RUN_SERIAL TRUE TIMEOUT 60 LABELS "taskbar;taskbar-companion")
 add_test(NAME lume-taskbar-pinned-payload-test COMMAND lume-taskbar-payload-test
   "${PROJECT_SOURCE_DIR}/vendor/taskbar-runtime/2026.1")
 set_tests_properties(lume-taskbar-pinned-payload-test PROPERTIES RUN_SERIAL TRUE TIMEOUT 60)

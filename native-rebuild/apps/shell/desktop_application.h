@@ -42,6 +42,7 @@ struct DesktopApplicationOptions {
     std::string desktopIconsPreferencesPath;
     platform::windows::TaskbarPaths taskbarPaths;
     std::string minimizePreferencesPath;
+    std::string taskbarCompanionPreferencesPath;
     std::string diagnosticsPath;
     WallpaperSessionOptions wallpaperOptions;
     ApplicationSettingsOptions applicationSettings;

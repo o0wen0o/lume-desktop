@@ -132,6 +132,18 @@ target_include_directories(lume-widget-material PUBLIC ${CMAKE_CURRENT_SOURCE_DI
 target_compile_definitions(lume-widget-material PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 lume_enable_native_warnings(lume-widget-material)
 
+# Corner clock capsule and input method indicator (Taskbar settings page).
+add_library(lume-taskbar-companion STATIC
+  platform/windows/taskbar_companion/corner_clock_window.cpp
+  platform/windows/taskbar_companion/ime_indicator_window.cpp
+  platform/windows/taskbar_companion/ime_watcher.cpp
+)
+target_include_directories(lume-taskbar-companion PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(lume-taskbar-companion PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
+target_link_libraries(lume-taskbar-companion PUBLIC lume-core lume-taskbar-core lume-widget-ui lume-widget-material
+  PRIVATE imm32 shcore user32 gdi32 comctl32 shell32 dwmapi)
+lume_enable_native_warnings(lume-taskbar-companion)
+
 add_library(lume-widget-window STATIC platform/windows/widget_ui/native_widget_window.cpp)
 target_include_directories(lume-widget-window PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(lume-widget-window PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)

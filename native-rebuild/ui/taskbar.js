@@ -77,10 +77,43 @@ export function taskbarPage(state,tab='settings') {
     settingsGroup(row(t('任务栏透明化','Taskbar transparency'),'transparent',p.transparentTaskbar))+
     settingsGroup(row(t('自动隐藏任务栏','Automatically hide taskbar'),'autoHide',p.autoHideTaskbar)+
       `<div class="setting-row" data-taskbar-hide-behavior ${p.autoHideTaskbar?'':'hidden'}><label>${t('隐藏行为','Hiding behavior')}</label>${settingsSelect('taskbar-hide-behavior',t('隐藏行为','Hiding behavior'),p.hideBehavior,hideBehaviorOptions(),busy || !p.autoHideTaskbar)}</div>`)+
+    companionGroup(state)+
     resetRow('taskbar-reset',busy):
-    `<p>${t('自动隐藏：鼠标移到任务栏所在的屏幕边缘时显示。完全隐藏：鼠标移到边缘也不显示任务栏。','Auto-hide reveals the taskbar when the pointer reaches its screen edge. Completely hidden keeps it hidden at the edge as well.')}</p><p>${t('关闭此功能或退出 Lume 时，会恢复此功能修改前的任务栏设置；若恢复未完成，页面会显示实际错误。','Disabling the feature or exiting Lume restores the previous taskbar settings. Incomplete recovery is reported on this page.')}</p><p>${t('恢复默认会开启任务栏透明化、关闭自动隐藏，隐藏行为恢复为自动隐藏，并保留当前功能启用状态。','Restoring defaults turns transparency on and auto-hide off, resets hiding behavior to auto-hide, and keeps the current feature enable state.')}</p>`;
+    `<p>${t('自动隐藏：鼠标移到任务栏所在的屏幕边缘时显示。完全隐藏：鼠标移到边缘也不显示任务栏。','Auto-hide reveals the taskbar when the pointer reaches its screen edge. Completely hidden keeps it hidden at the edge as well.')}</p><p>${t('角落时间：鼠标移到屏幕右下角时，弹出显示时间和日期的胶囊，可选择显示秒；点击胶囊展开灵动岛日历，点击时间行收起，鼠标移开后收起。输入法指示：屏幕右侧的小方块显示当前输入法的中/英状态，上下拖动调整位置。两者在全屏应用中自动隐藏，且不受恢复默认影响。','Corner clock: rest the pointer in the bottom-right screen corner to show a capsule with the time and date, optionally with seconds; click it to open the Dynamic Island calendar and click the time row to fold it. It closes when the pointer leaves. Input indicator: a small square on the right screen edge shows the input mode; drag it up or down to move it. Both hide in fullscreen apps and are not affected by Restore defaults.')}</p><p>${t('关闭此功能或退出 Lume 时，会恢复此功能修改前的任务栏设置；若恢复未完成，页面会显示实际错误。','Disabling the feature or exiting Lume restores the previous taskbar settings. Incomplete recovery is reported on this page.')}</p><p>${t('恢复默认会开启任务栏透明化、关闭自动隐藏，隐藏行为恢复为自动隐藏，并保留当前功能启用状态。','Restoring defaults turns transparency on and auto-hide off, resets hiding behavior to auto-hide, and keeps the current feature enable state.')}</p>`;
   return settingsFrame({title:t('任务栏美化','Taskbar appearance'),description:t('让 Windows 10 和 Windows 11 的任务栏保持透明。','Keep the Windows 10 and Windows 11 taskbar transparent.'),
     tab,body,scope:'taskbar',status:taskbarStatus(state),error:state.taskbarStatus==='error',backLabel:t('返回桌面美化','Back to desktop styles')});
+}
+const companionStatus=state=>{
+  if(state.taskbarCompanionStatus==='unavailable')return t('桌面宿主未连接，设置未保存','Desktop host disconnected. Settings were not saved.');
+  if(state.taskbarCompanionStatus!=='error')return '';
+  if(state.taskbarCompanionError==='save')return t('角落时间和输入法指示设置保存失败，请重试','Could not save the corner clock and input indicator settings. Please try again.');
+  if(state.taskbarCompanionLoadStatus==='failed')return t('角落时间和输入法指示设置读取失败','Could not load the corner clock and input indicator settings.');
+  return t('角落时间或输入法指示启动失败，请重新开启','Could not start the corner clock or input indicator. Turn it on again.');
+};
+function companionGroup(state) {
+  const c=state.taskbarCompanion,busy=['saving','loading'].includes(state.taskbarCompanionStatus);
+  const row=(label,hint,action,value,attributes='')=>`<div class="setting-row"${attributes}><label title="${hint}">${label}</label>${toggle(value,label,`taskbar-${action}`,busy)}</div>`;
+  return settingsGroup(
+    row(t('角落时间','Corner clock'),t('鼠标移到屏幕右下角时显示时间和日期，点击打开日历','Show the time and date when the pointer rests in the bottom-right corner; click it for the calendar'),'cornerClock',c.cornerClock)+
+    row(t('显示秒','Show seconds'),t('角落时间显示到秒','Include seconds in the corner clock'),'cornerClockSeconds',c.cornerClockSeconds,
+      ` data-taskbar-corner-seconds${c.cornerClock?'':' hidden'}`)+
+    row(t('输入法指示','Input indicator'),t('在屏幕右侧显示中/英输入状态','Show the input mode on the right screen edge'),'imeIndicator',c.imeIndicator),
+    t('替代任务栏信息','Taskbar replacements'));
+}
+export function taskbarCompanionNotice(state) {
+  return ['error','unavailable'].includes(state.taskbarCompanionStatus)?companionStatus(state):null;
+}
+export function syncTaskbarCompanionControls(root,state) {
+  const busy=['saving','loading'].includes(state.taskbarCompanionStatus),c=state.taskbarCompanion;
+  for(const [action,value] of [['cornerClock',c.cornerClock],['cornerClockSeconds',c.cornerClockSeconds],['imeIndicator',c.imeIndicator]]) {
+    root.querySelectorAll(`[data-action="taskbar-${action}"]`).forEach(button=>{
+      button.setAttribute('aria-checked',String(value));
+      button.setAttribute('aria-busy',String(state.taskbarCompanionStatus==='saving'));
+      syncSettingsControlBusy(button,busy);
+    });
+  }
+  const seconds=root.querySelector('[data-taskbar-corner-seconds]');
+  if(seconds)seconds.hidden=!c.cornerClock;
 }
 const hideBehaviorOptions=()=>[['fully-hidden',t('完全隐藏','Completely hidden')],['auto-hide',t('自动隐藏','Auto-hide')]];
 export function syncTaskbarControls(root,state) {
