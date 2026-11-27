@@ -59,9 +59,18 @@ HWND ApplicationCeiling(HWND host) {
 }
 // Ordinary applications cover a resident Dock through z-order, never SW_HIDE.
 // Only the shared foreground fullscreen/exclusive policy suppresses its monitor.
-bool FullscreenProtected(HWND bar) {
+// An always-on-top Dock sits in the topmost band, so it would cover a
+// fullscreen application. It yields even while the shared policy leaves
+// residents visible for screen-capture overlays; such an overlay covers the
+// Dock anyway.
+bool FullscreenProtected(HWND bar, bool pinned) {
+    if (!window_layer::enabled) return false;
+    if (window_layer::balancedIdle) return true;
     RECT area{};GetWindowRect(bar,&area);
-    return window_layer::enabled && (window_layer::balancedIdle || window_layer::Protected(area,window_layer::ReadContext()));
+    const auto state = window_layer::ReadContext();
+    if (!pinned) return window_layer::Protected(area,state);
+    return state.allDisplays || std::any_of(state.fullscreen.begin(), state.fullscreen.end(),
+        [&](const RECT& display) { return window_layer::Intersects(area, display); });
 }
 constexpr UINT Flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
 HWND NextVisible(HWND window) {
@@ -237,7 +246,7 @@ void DockDesktopLayer::Place() {
     desktop_level::KeepOwnedGlassBelow(bar_);
 }
 void DockDesktopLayer::UpdateCovered() {
-    const bool fullscreen = FullscreenProtected(bar_);
+    const bool fullscreen = FullscreenProtected(bar_, pinned_);
     covered_ = fullscreen || (pinned_ && hidden_);
     if (fullscreen != protected_) {
         protected_ = fullscreen;

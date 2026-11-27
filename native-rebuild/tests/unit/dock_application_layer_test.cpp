@@ -567,6 +567,33 @@ int Scenario() {
     }
     Check(WaitFor([&] { return Surface(dock.BarHandle())!=nullptr; },3000),
           "real glass is recreated after fullscreen suppression");
+    {
+        // Production starts the shared policy with fullscreen protection off so
+        // capture overlays leave residents visible. An always-on-top Dock must
+        // still yield to a fullscreen application instead of covering it.
+        using namespace window_layer;
+        Context policy;contextReader=[&]{return policy;};Start(false);
+        DockAppearance pinned;pinned.alwaysOnTop=true;
+        Check(dock.Show(items,pinned),"pin Dock above applications");
+        const auto shown=[&]{
+            SendMessageW(dock.Handle(),desktop_level::Message(),0,0);Pump(20);
+            return IsWindowVisible(dock.Handle())&&IsWindowVisible(dock.BarHandle());
+        };
+        Check(shown()&&(GetWindowLongPtrW(dock.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST),
+              "pinned Dock rests in the topmost band");
+        policy.foreignForeground=true;policy.fullscreen={info.rcMonitor};Update(policy);
+        Check(!shown(),"pinned Dock yields to foreground fullscreen while shared protection is off");
+        Check(!dock.ToggleHidden(),"hide shortcut is a no-op while fullscreen hides the pinned Dock");
+        policy={};Update(policy);
+        Check(shown()&&(GetWindowLongPtrW(dock.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST),
+              "leaving fullscreen restores the pinned Dock above applications");
+        policy.foreignForeground=true;policy.exclusive=policy.allDisplays=true;Update(policy);
+        Check(!shown(),"pinned Dock yields to exclusive fullscreen while shared protection is off");
+        policy={};Update(policy);
+        Check(shown(),"exclusive exit restores the pinned Dock");
+        Check(dock.Show(items,false),"unpin Dock");
+        Stop();contextReader={};
+    }
     dock.Stop();
     Check(!dock.Visible() && !IsWindow(dock.Handle()), "stop retires windows and event hooks");
     Check(dock.Show(items, true), "restart reattaches layer watcher");
