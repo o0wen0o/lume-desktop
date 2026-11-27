@@ -97,9 +97,18 @@ export function applyMusicLyrics(state, message) {
   return {...state,lyrics:message.lines};
 }
 
+// The view receives the app's state on every playback tick with the same queue
+// array until a full music-state replaces it. Normalize each array once.
+const normalizedQueues = new WeakMap();
+function normalizeQueue(queue) {
+  let normalized = normalizedQueues.get(queue);
+  if (!normalized) normalizedQueues.set(queue, normalized = queue.slice(0,512).map(normalizeTrack).filter(Boolean));
+  return normalized;
+}
+
 export function normalizeMusicState(message, previous = initialMusicState()) {
   if (!message || typeof message !== 'object') return previous;
-  const queue = Array.isArray(message.queue) ? message.queue.slice(0,512).map(normalizeTrack).filter(Boolean) : previous.queue;
+  const queue = Array.isArray(message.queue) ? normalizeQueue(message.queue) : previous.queue;
   // A null current track is an authoritative native end-of-queue snapshot.
   const current = Object.hasOwn(message, 'current') ? normalizeTrack(message.current) : previous.current;
   const duration = Math.max(0, number(message.timeline?.duration, current?.duration || 0));

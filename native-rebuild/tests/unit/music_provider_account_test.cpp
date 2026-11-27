@@ -1,4 +1,10 @@
 #include "apps/shell/music_provider_account_session.h"
+#include "platform/windows/folia_music_runtime.h"
+#include "platform/windows/music_provider_credentials.h"
+#include <windows.h>
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <vector>
 #include <atomic>
@@ -43,6 +49,12 @@ bool Await(const std::function<bool()>& predicate) {
         std::this_thread::sleep_for(2ms);
     }
     return true;
+}
+bool AwaitAll(MusicProviderAccountSession& session, const char* status) {
+    return Await([&] {
+        const auto rows = State(session)["accounts"];
+        return std::all_of(rows.begin(), rows.end(), [&](const Json& row) { return row["status"] == status; });
+    });
 }
 Reply SignedIn() {
     Reply reply;
@@ -106,6 +118,64 @@ void CredentialErrorContract() {
         session.Shutdown();
     }
 }
+void RestoreWithoutSavedAccountsSkipsRuntime() {
+    std::atomic<int> prepares{0}, reads{0};
+    auto options = Fixtures();
+    options.prepareRuntime = [&](const Cancelled&, const std::function<void(std::string_view)>&) { ++prepares; };
+    options.load = [](Provider provider) {
+        if (provider == Provider::Kugou) return Json{{"KUGOU_API_GUID", "device-only"}};
+        if (provider == Provider::QQ) return Json{{"saved", "fixture"}};
+        return Json::object();
+    };
+    options.execute = [&](Provider provider, Operation operation, Json&, const Cancelled&) {
+        Require(provider == Provider::QQ && operation == Operation::Refresh, "only the saved account restores");
+        ++reads; return SignedIn();
+    };
+    MusicProviderAccountSession session(options);
+    session.HandlePage({"snapshot"});
+    Require(Await([&] {
+        const auto rows = State(session)["accounts"];
+        return rows[0]["status"] == "signed-out" && rows[1]["status"] == "signed-in" &&
+            rows[2]["status"] == "signed-out" && rows[3]["status"] == "signed-out";
+    }), "unsaved and device-only accounts restore as signed-out");
+    Require(prepares == 1 && reads == 1, "only the saved account prepares the runtime");
+    session.Shutdown();
+
+    prepares = 0;
+    options.load = [](Provider) { return Json::object(); };
+    MusicProviderAccountSession empty(options);
+    empty.HandlePage({"snapshot"});
+    Require(AwaitAll(empty, "signed-out"), "nothing saved restores every account as signed-out");
+    Require(prepares == 0, "nothing saved never prepares the runtime");
+    empty.Shutdown();
+}
+void RuntimeSavedAccountsFollowStoreFiles() {
+    wchar_t temp[MAX_PATH + 1]{};
+    Require(GetTempPathW(MAX_PATH + 1, temp) > 0, "temp path");
+    const auto root = std::filesystem::path(temp) /
+        (L"lume-music-accounts-test-" + std::to_wstring(GetCurrentProcessId()));
+    std::filesystem::remove_all(root);
+    std::filesystem::create_directories(root);
+    {
+        auto runtime = std::make_shared<lume::platform::windows::FoliaMusicRuntime>(root);
+        Require(!runtime->HasSavedAccounts(), "an empty account root has nothing to restore");
+
+        auto options = Fixtures();
+        options.runtime = runtime;
+        MusicProviderAccountSession session(options);
+        session.HandlePage({"snapshot"});
+        Require(AwaitAll(session, "signed-out"), "an empty account root restores without downloading or starting the runtime");
+        session.Shutdown();
+
+        std::ofstream(root / L"folia-accounts.dpapi").put('x');
+        Require(runtime->HasSavedAccounts(), "the runtime account store counts as saved");
+        std::filesystem::remove(root / L"folia-accounts.dpapi");
+        SaveCredentials(root, Provider::QQ, Json{{"secret", "legacy"}});
+        Require(runtime->HasSavedAccounts(), "a legacy native credential file counts as saved");
+        runtime->Shutdown();
+    }
+    std::filesystem::remove_all(root);
+}
 void RuntimePreparationIsLazyAndRetryable() {
     std::atomic<int> prepares{0}, reads{0};
     auto options = Fixtures();
@@ -127,10 +197,7 @@ void RuntimePreparationIsLazyAndRetryable() {
     session.HandlePage({"snapshot"});
     Require(prepares == 1 && reads == 0, "remaining providers and repeated snapshots never loop downloads");
     session.HandlePage({"refresh", Provider::QQ, 1});
-    Require(Await([&] {
-        const auto rows = State(session)["accounts"];
-        return std::all_of(rows.begin(), rows.end(), [](const Json& row) { return row["status"] == "signed-in"; });
-    }), "explicit retry prepares runtime and restores every saved account");
+    Require(AwaitAll(session, "signed-in"), "explicit retry prepares runtime and restores every saved account");
     Require(prepares == 2 && reads == 4, "one explicit retry performs one download and four restores");
     session.Shutdown();
 }
@@ -760,6 +827,8 @@ int main() {
         PublicProfileLimits();
         InvalidPublicProfile();
         CredentialErrorContract();
+        RestoreWithoutSavedAccountsSkipsRuntime();
+        RuntimeSavedAccountsFollowStoreFiles();
         RuntimePreparationIsLazyAndRetryable();
         PreparationDoesNotConsumeQrLifetime();
         RefreshProfile();

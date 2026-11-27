@@ -41,6 +41,11 @@ material.dispose();
   installed on failure; the caller may retain its explicitly labeled fallback.
 - Active chrome is gated on shader compilation/linking and an error-free render.
   Context loss and WebGL draw/upload errors keep or restore the parent's fallback.
+  Both readbacks stall the GPU, so neither runs on every polled frame. `getError`
+  runs on every frame until the material is active, on every frame that does not
+  continue polling, and once a second while polling. The tainted-scene pixel read
+  runs when a source is drawn for the first time and once a second. A failure
+  during polling therefore reaches fallback within a second instead of the next frame.
 
 ## Parent CSS
 
@@ -108,7 +113,7 @@ volatile 3D pixels and reports `3d-snapshot-provider-required`.
 
 The seven current iframe modes and current rain/snow/star-river canvases retain
 their pixels and need no producer modification. Visible scene leaves are polled
-because their extracted publishing bridges are disabled. Hidden/disposed
+every animation frame because their extracted publishing bridges are disabled. Hidden/disposed
 material never keeps a RAF running.
 
 ## Extraction And Staging

@@ -418,7 +418,25 @@ struct MusicProviderAccountSession::Impl {
             return false;
         }
     }
+    // Opening the music page restores every provider. With nothing saved, that
+    // must not download the runtime or start Node just to report signed-out.
+    bool RestoreHasAccounts(std::size_t index) {
+        try {
+            if (options.runtime) return options.runtime->HasSavedAccounts();
+            return !DeviceOnly(Load(Providers[index]));
+        } catch (...) { return true; }
+    }
     void RunOne(std::size_t index, std::uint64_t generation, const std::string& action, Clock::time_point expires) {
+        if (action == "restore" && (options.runtime || options.prepareRuntime) && !RestoreHasAccounts(index)) {
+            std::lock_guard lock(mutex);
+            auto& entry = entries[index];
+            if (stopped.load() || entry.generation.load() != generation) return;
+            entry.polling = false;
+            entry.transient = Json::object();
+            entry.committed = entry.reply = Reply{};
+            ChangedLocked();
+            return;
+        }
         if (!PrepareRuntime(index, generation, action, expires)) return;
         if (options.runtime) { RunRuntime(index, generation, action, expires); return; }
         auto& entry = entries[index];

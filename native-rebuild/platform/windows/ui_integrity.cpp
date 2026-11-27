@@ -3,7 +3,12 @@
 #include <bcrypt.h>
 #include <array>
 #include <algorithm>
+#include <atomic>
+#include <exception>
 #include <fstream>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
 
 namespace lume::platform::windows {
 namespace {
@@ -20,7 +25,7 @@ struct Handle {
     explicit Handle(HANDLE file):value(file){}
     ~Handle(){if(value!=INVALID_HANDLE_VALUE)CloseHandle(value);}
 };
-// One SHA-256 provider per verification pass; each file only creates a hash
+// One SHA-256 provider per verification thread; each file only creates a hash
 // object. A failed open is retried by the next file, as when each opened its own.
 struct Sha256 {
     BCRYPT_ALG_HANDLE algorithm=nullptr;
@@ -71,22 +76,114 @@ bool Directory(const fs::path& root,bool create){
     }
     return true;
 }
+// Identity and times of a file as it was hashed. Writing, truncating, replacing
+// or renaming the file changes at least one of them.
+struct FileStamp {
+    DWORD volume=0;
+    std::uint64_t index=0,bytes=0;
+    std::int64_t written=0,changed=0;
+    bool operator==(const FileStamp& other)const{
+        return volume==other.volume&&index==other.index&&bytes==other.bytes&&written==other.written&&changed==other.changed;
+    }
+};
+bool Stamp(HANDLE file,FileStamp& stamp){
+    BY_HANDLE_FILE_INFORMATION info{};FILE_BASIC_INFO basic{};
+    if(file==INVALID_HANDLE_VALUE||!GetFileInformationByHandle(file,&info)||
+        !GetFileInformationByHandleEx(file,FileBasicInfo,&basic,sizeof(basic))||
+        (info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)))return false;
+    stamp.volume=info.dwVolumeSerialNumber;
+    stamp.index=(static_cast<std::uint64_t>(info.nFileIndexHigh)<<32)|info.nFileIndexLow;
+    stamp.bytes=(static_cast<std::uint64_t>(info.nFileSizeHigh)<<32)|info.nFileSizeLow;
+    stamp.written=basic.LastWriteTime.QuadPart;stamp.changed=basic.ChangeTime.QuadPart;
+    return true;
+}
+// Each page window verifies the whole tree before it loads, and after the
+// scanner's cache expires every first read waits for a scan again. A file this
+// process already hashed is not read again while its stamp is unchanged. A
+// file written in the last two seconds is not remembered: a later write in the
+// same clock tick would leave its times as they were.
+// This catches damage, not tampering: SetFileInformationByHandle(FileBasicInfo)
+// can restore both times after a same-length write in place, which keeps the
+// whole stamp. Whoever can write the install directory can replace the shell
+// itself, and a page reads its files after this check anyway. Tamper detection
+// would need a stamp user mode cannot set, such as the file's USN.
+struct Verified { std::string sha256; FileStamp stamp; };
+std::mutex verifiedMutex;
+std::unordered_map<std::wstring,Verified> verified;
+bool Remembered(const std::wstring& path,const UiIntegrityEntry& entry){
+    FileStamp expected;
+    {
+        std::lock_guard lock(verifiedMutex);
+        const auto found=verified.find(path);
+        if(found==verified.end()||found->second.sha256!=entry.sha256)return false;
+        expected=found->second.stamp;
+    }
+    // Attribute access only: this neither reads the bytes nor waits for a scan.
+    Handle file(CreateFileW(path.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+        nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    FileStamp current;
+    return Stamp(file.value,current)&&current==expected;
+}
+void Remember(const std::wstring& path,const UiIntegrityEntry& entry,const FileStamp& stamp){
+    FILETIME now{};GetSystemTimeAsFileTime(&now);
+    const auto current=static_cast<std::int64_t>((static_cast<std::uint64_t>(now.dwHighDateTime)<<32)|now.dwLowDateTime);
+    if(current-std::max(stamp.written,stamp.changed)<2LL*10000000)return;
+    std::lock_guard lock(verifiedMutex);
+    verified[path]=Verified{entry.sha256,stamp};
+}
 bool Matches(Sha256& sha,const fs::path& root,const UiIntegrityEntry& entry){
     const auto path=root/fs::path(entry.relative);
     if(!Directory(path.parent_path(),false))return false;
-    Handle file(CreateFileW(Native(path).c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
+    const auto native=Native(path);
+    if(Remembered(native,entry))return true;
+    Handle file(CreateFileW(native.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,OPEN_EXISTING,
         FILE_FLAG_OPEN_REPARSE_POINT|FILE_FLAG_SEQUENTIAL_SCAN,nullptr));
-    BY_HANDLE_FILE_INFORMATION info{};
-    if(file.value==INVALID_HANDLE_VALUE||!GetFileInformationByHandle(file.value,&info)||
-        (info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))||
-        ((static_cast<std::uint64_t>(info.nFileSizeHigh)<<32)|info.nFileSizeLow)!=entry.bytes)return false;
+    FileStamp stamp;
+    if(!Stamp(file.value,stamp)||stamp.bytes!=entry.bytes)return false;
     Hash hash(sha);std::array<unsigned char,65536> buffer{};DWORD read=0;
     for(;;){
         if(!ReadFile(file.value,buffer.data(),static_cast<DWORD>(buffer.size()),&read,nullptr))return false;
         if(!read)break;
         if(!hash.Add(buffer.data(),read))return false;
     }
-    return hash.Finish()==entry.sha256;
+    if(hash.Finish()!=entry.sha256)return false;
+    Remember(native,entry,stamp);
+    return true;
+}
+// The scanner checks each file on its first read, about 8 ms a file when its
+// cache is cold, so one thread took 5 to 10 s for the whole tree at startup.
+// Several threads overlap those waits. Stops early once a file fails if asked.
+std::vector<char> MatchEach(const fs::path& root,const std::vector<UiIntegrityEntry>& entries,bool stopOnFailure){
+    std::vector<char> matched(entries.size(),0);
+    std::atomic<std::size_t> next{0};
+    std::atomic<bool> failed{false};
+    std::mutex errorMutex;std::exception_ptr error;
+    const auto work=[&]{
+        try{
+            Sha256 sha;
+            for(std::size_t index;!(stopOnFailure&&failed.load())&&(index=next.fetch_add(1))<entries.size();){
+                matched[index]=Matches(sha,root,entries[index]);
+                if(!matched[index])failed.store(true);
+            }
+        }catch(...){
+            std::lock_guard lock(errorMutex);
+            if(!error)error=std::current_exception();
+            failed.store(true);next.store(entries.size());
+        }
+    };
+    std::vector<std::thread> workers;
+    const auto count=std::min<std::size_t>(entries.size()/16,7);
+    for(std::size_t index=0;index<count;++index){
+        try{workers.emplace_back(work);}catch(...){break;}
+    }
+    work();
+    for(auto& worker:workers)worker.join();
+    if(error)std::rethrow_exception(error);
+    return matched;
+}
+bool AllMatch(const fs::path& root,const std::vector<UiIntegrityEntry>& entries){
+    const auto matched=MatchEach(root,entries,true);
+    return std::all_of(matched.begin(),matched.end(),[](char value){return value!=0;});
 }
 bool CopyVerified(Sha256& sha,const fs::path& source,const fs::path& cache,const UiIntegrityEntry& entry){
     const auto from=source/fs::path(entry.relative),to=cache/fs::path(entry.relative);
@@ -127,20 +224,21 @@ UiIntegrityResult PrepareUiDirectory(const fs::path& ui,const fs::path& backup,c
     const std::vector<UiIntegrityEntry>& entries){
     UiIntegrityResult result;
     if(entries.empty()){result.failedFile=L"UI manifest";return result;}
-    Sha256 sha;
-    for(const auto& entry:entries){
-        if(!Relative(entry)){result.failedFile=L"UI manifest";return result;}
-        if(!Matches(sha,ui,entry)){
-            if(result.failedFile.empty())result.failedFile=entry.relative;
+    if(!std::all_of(entries.begin(),entries.end(),Relative)){result.failedFile=L"UI manifest";return result;}
+    const auto installed=MatchEach(ui,entries,false);
+    for(std::size_t index=0;index<entries.size();++index){
+        if(!installed[index]){
+            if(result.failedFile.empty())result.failedFile=entries[index].relative;
             ++result.damaged;
         }
     }
     if(!result.damaged){result.directory=ui;return result;}
     // The installer already flushed and verified this independent copy. Prefer
     // it directly when intact: recovery must not copy the entire asset tree at boot.
-    if(std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(sha,backup,entry);})){result.directory=backup;result.recovered=true;result.failedFile.clear();return result;}
+    if(AllMatch(backup,entries)){result.directory=backup;result.recovered=true;result.failedFile.clear();return result;}
     if(cache.empty())return result;
-    const bool cached=std::all_of(entries.begin(),entries.end(),[&](const auto& entry){return Matches(sha,cache,entry);});
+    Sha256 sha;
+    const bool cached=AllMatch(cache,entries);
     if(!cached){
         if(!Directory(cache,true))return result;
         for(const auto& entry:entries){

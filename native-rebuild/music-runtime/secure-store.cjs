@@ -47,20 +47,29 @@ function createStore(directory, safeStorage) {
   }
   const file = path.join(directory, 'folia-accounts.dpapi');
   let values = {};
+  // The plaintext the file holds, or null before the first write.
+  let saved = null;
   if (fs.existsSync(file)) {
     const info = fs.lstatSync(file);
     if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || info.size > 2 * 1024 * 1024) throw new Error('storage');
     values = JSON.parse(safeStorage.decryptString(fs.readFileSync(file)));
     if (!values || typeof values !== 'object' || Array.isArray(values)) throw new Error('storage');
+    saved = JSON.stringify(values);
   }
   function commit(next) {
-    const sealed = safeStorage.encryptString(JSON.stringify(next));
+    // Providers write their unchanged cookies back after each request. Sealing
+    // and syncing the whole store again would not change what the file holds.
+    // A file removed from outside since the last write is written again.
+    const text = JSON.stringify(next);
+    if (text === saved && fs.existsSync(file)) { values = next; return; }
+    const sealed = safeStorage.encryptString(text);
     const temporary = `${file}.${crypto.randomBytes(12).toString('hex')}.tmp`;
     try {
       const fd = fs.openSync(temporary, 'wx', 0o600);
       try { fs.writeFileSync(fd, sealed); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(temporary, file);
       values = next;
+      saved = text;
     } finally { try { fs.unlinkSync(temporary); } catch {} }
   }
   return {

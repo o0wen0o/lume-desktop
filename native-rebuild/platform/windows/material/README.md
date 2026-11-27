@@ -13,6 +13,8 @@ material readiness. `NativeCalendarWindow::MaterialStatus()` exposes these value
 to the host. Missing/unsupported capture leaves the existing foreground usable.
 `LumeMaterialStatusChangedMessage` notifies the owner when state changes; the host
 can bind `SetMaterialChanged` to refresh settings without a polling timer.
+`LumeMaterialStatus::scenePasses` counts render-loop scene rebuilds, so a test can
+show that an idle material ignores window events such as cursor moves.
 
 Decorative capture requires the system's `IsBorderRequired` API (Windows build
 20348 or later). The runtime checks the API before creating material windows,
@@ -130,9 +132,13 @@ Adapted from the read-only original Lume 1.0.1 native renderer at
 removed and replaced by Attach/Update/Detach/Inspect/Statistics C functions. The
 surface window class uses the DLL module identity and is unregistered on final
 detach, allowing reload. Failed-device retirement and retry handling were added;
-the swap-chain latency handle now has exception-safe lifetime. `glass-capture.h`, `glass-scene.h`, `glass-wake.h`,
+the swap-chain latency handle now has exception-safe lifetime. An idle glass thread
+handles window events that wake it without a message in place, instead of rendering
+its scene again for each one. `glass-capture.h`, `glass-scene.h`, `glass-wake.h`,
 `glass-interaction.h`, `desktop-window.h`, and `materials/*.h` retain the original
-native implementation. Original file hashes are in `SOURCE-SHA256.txt`.
+native implementation. One exception: `glass-wake.h` filters window events on one
+process-wide hook thread and wakes every scene from there, instead of installing a
+hook on each scene thread. Original file hashes are in `SOURCE-SHA256.txt`.
 
 The original complete material notices are preserved in `LumeGlass.NOTICE`,
 including ybouane/liquidglass, iyinchao/liquid-glass-studio (MIT), and

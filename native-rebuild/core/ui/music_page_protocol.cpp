@@ -64,6 +64,26 @@ Json Track(const music::Track& value) {
     return result;
 }
 
+// Compares exactly the fields Track() projects; keep the two in step.
+bool SameTrack(const music::Track& a, const music::Track& b) {
+    return a.id == b.id && a.title == b.title && a.artist == b.artist && a.album == b.album &&
+        a.artwork == b.artwork && a.duration == b.duration && a.vipRequired == b.vipRequired &&
+        a.membershipBadge == b.membershipBadge;
+}
+
+Json Timeline(const music::MusicSnapshot& value) {
+    return {{"position", value.position}, {"duration", value.current ? value.current->duration : 0.0}};
+}
+
+Json Analysis(const music::MusicSnapshot& value) {
+    return {{"energy", value.analysis.energy}, {"bins", value.analysis.bins}};
+}
+
+Json Audio(const music::AudioQualityState& value) {
+    return {{"requestedQuality", value.requestedQuality}, {"quality", value.quality},
+        {"bitrate", value.bitrate}, {"switching", value.switching}};
+}
+
 Json Snapshot(const music::MusicSnapshot& value) {
     Json queue = Json::array();
     for (const auto& track : value.queue) queue.push_back(Track(track));
@@ -72,13 +92,12 @@ Json Snapshot(const music::MusicSnapshot& value) {
         {"queue", std::move(queue)},
         {"current", value.current ? Track(*value.current) : Json(nullptr)},
         {"currentIndex", value.currentIndex},
-        {"timeline", {{"position", value.position},
-            {"duration", value.current ? value.current->duration : 0.0}}},
+        {"timeline", Timeline(value)},
         {"playing", value.playing},
         {"repeat", Repeat(value.repeat)},
         {"shuffle", value.shuffle},
         {"volume", value.volume}, {"muted", value.muted},
-        {"analysis", {{"energy", value.analysis.energy}, {"bins", value.analysis.bins}}},
+        {"analysis", Analysis(value)},
         {"session", value.session},
         {"revision", value.revision},
         {"capabilities", {
@@ -255,9 +274,31 @@ std::wstring EncodeMusicPageState(const MusicPageState& state) {
     json["pageVisible"] = state.pageVisible;
     json["account"] = {{"signedIn", state.accountSignedIn}};
     json["error"] = state.error;
-    if (state.audio) json["audio"] = {{"requestedQuality", state.audio->requestedQuality},
-        {"quality", state.audio->quality}, {"bitrate", state.audio->bitrate}, {"switching", state.audio->switching}};
+    if (state.audio) json["audio"] = Audio(*state.audio);
     return Wide(json.dump());
+}
+
+std::wstring EncodeMusicTimeline(const music::MusicSnapshot& snapshot) {
+    return Wide(Json{
+        {"version", 1}, {"type", "music-timeline"},
+        {"session", snapshot.session}, {"revision", snapshot.revision},
+        {"status", Status(snapshot.status)}, {"playing", snapshot.playing},
+        {"timeline", Timeline(snapshot)}, {"analysis", Analysis(snapshot)},
+    }.dump());
+}
+
+bool SameMusicPageStructure(const MusicPageState& published, const MusicPageState& next,
+    const music::MusicSnapshot& snapshot) {
+    const auto& a = published.snapshot;
+    const auto& b = snapshot;
+    const auto sameAudio = published.audio.has_value() == next.audio.has_value() &&
+        (!next.audio || Audio(*published.audio) == Audio(*next.audio));
+    return a.session == b.session && a.currentIndex == b.currentIndex && a.repeat == b.repeat &&
+        a.shuffle == b.shuffle && a.volume == b.volume && a.muted == b.muted &&
+        a.current.has_value() == b.current.has_value() && (!b.current || SameTrack(*a.current, *b.current)) &&
+        std::equal(a.queue.begin(), a.queue.end(), b.queue.begin(), b.queue.end(), SameTrack) &&
+        published.pageOpen == next.pageOpen && published.pageVisible == next.pageVisible &&
+        published.accountSignedIn == next.accountSignedIn && published.error == next.error && sameAudio;
 }
 
 std::wstring EncodeMusicLyrics(const MusicLyricsMessage& lyrics) {

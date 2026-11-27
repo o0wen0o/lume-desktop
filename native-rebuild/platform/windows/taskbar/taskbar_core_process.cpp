@@ -175,6 +175,12 @@ void DismissCoreDialogs(DWORD pid, std::atomic<Error>& failure) {
         return TRUE;
     }, reinterpret_cast<LPARAM>(&search));
 }
+// An out-of-context WinEvent runs on the hooking thread while it dispatches
+// messages, so the guard's own thread-local flag needs no lock.
+thread_local bool coreWindowShown = false;
+void CALLBACK CoreWindowShown(HWINEVENTHOOK, DWORD, HWND window, LONG object, LONG, DWORD, DWORD) {
+    if (window && object == OBJID_WINDOW) coreWindowShown = true;
+}
 // Windows 11 hosts the taskbar in XAML; the core attaches to it through XAML
 // Diagnostics, which fails until that island exists (sign-in, Explorer restart).
 bool TaskbarXamlReady() {
@@ -190,10 +196,15 @@ bool TaskbarXamlReady() {
 struct TaskbarCoreProcess::Impl {
     Impl(const std::atomic_bool& cancellation, Prepare factory, TaskbarCoreTimings limits, TaskbarCoreProcessApi calls)
         : cancel(cancellation), prepare(std::move(factory)), timings(limits), api(calls) {}
-    ~Impl() { Close(); }
+    ~Impl() {
+        Close();
+        if (guardWake) CloseHandle(guardWake);
+    }
     void StopGuard() {
         guardStop = true;
+        if (guardWake) SetEvent(guardWake);
         if (guard.joinable()) guard.join();
+        if (guardWake) ResetEvent(guardWake);
         guardStop = false;
     }
     void StartGuard() {
@@ -203,18 +214,42 @@ struct TaskbarCoreProcess::Impl {
         if (!DuplicateHandle(GetCurrentProcess(), process, GetCurrentProcess(), &copy, SYNCHRONIZE, FALSE, 0)) return;
         try {
             guard = std::thread([this, watched, copy] {
-                while (!guardStop && WaitForSingleObject(copy, 500) == WAIT_TIMEOUT) {
-                    if (api.readDialogFailure) {
+                if (api.readDialogFailure) {
+                    // The test seam has no window to watch; sample it instead.
+                    while (!guardStop && WaitForSingleObject(copy, 500) == WAIT_TIMEOUT) {
                         const auto failure = api.readDialogFailure(watched);
                         if (failure != Error::None) {
                             auto expected = Error::None;
                             dialogFailure.compare_exchange_strong(expected, failure);
                         }
-                    } else DismissCoreDialogs(watched, dialogFailure);
-                }
+                    }
+                } else WatchCoreDialogs(watched, copy);
                 CloseHandle(copy);
             });
         } catch (...) { CloseHandle(copy); }
+    }
+    // Scans for the core's dialogs when the core shows a window, instead of
+    // enumerating every top-level window twice a second for the core's
+    // lifetime. The first scan covers a dialog shown before the hook; a slow
+    // scan covers a missed event. Without the hook or the wake event, poll.
+    void WatchCoreDialogs(DWORD watched, HANDLE exited) {
+        const auto hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, nullptr, CoreWindowShown, watched, 0,
+                                          WINEVENT_OUTOFCONTEXT);
+        const HANDLE handles[] = {exited, guardWake};
+        const DWORD count = guardWake ? 2 : 1, interval = hook && guardWake ? 5000 : 500;
+        coreWindowShown = true;
+        while (!guardStop) {
+            if (coreWindowShown) {
+                coreWindowShown = false;
+                DismissCoreDialogs(watched, dialogFailure);
+            }
+            const auto result = MsgWaitForMultipleObjectsEx(count, handles, interval, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            if (result == WAIT_TIMEOUT) { coreWindowShown = true; continue; }
+            if (result != WAIT_OBJECT_0 + count) break;  // the core exited, Stop, or a failed wait
+            MSG message{};
+            while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&message);
+        }
+        if (hook) UnhookWinEvent(hook);
     }
     void Close() {
         StopGuard();
@@ -407,6 +442,8 @@ struct TaskbarCoreProcess::Impl {
     bool ready = false, closeRequested = false, recoveryRequired = false;
     std::thread guard;
     std::atomic_bool guardStop{false};
+    // Manual reset: set by StopGuard so the guard need not wait out its interval.
+    HANDLE guardWake = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     std::atomic<Error> reportedFailure{Error::None};
     // Separate from reportedFailure: a later heartbeat or Explorer reload must
     // not erase a dialog or fatal exit (including a manually dismissed dialog).

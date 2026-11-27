@@ -377,7 +377,7 @@ struct MusicSession::Impl {
             pendingNotification = false;
             lyricsNext = pendingLyrics.has_value();
             if (pendingLyrics && options.wake) options.wake();
-            return StateLocked();
+            return NotificationLocked();
         }
         if (!pendingLyrics || !pageOpen || !pageVisible) return {};
         auto message = ui::EncodeMusicLyrics(*pendingLyrics);
@@ -670,15 +670,35 @@ private:
         if (options.wake) options.wake();
     }
 
-    std::wstring StateLocked() const {
+    // Everything but the snapshot, which callers copy in only when they publish.
+    ui::MusicPageState PageFieldsLocked() const {
         ui::MusicPageState state;
-        state.snapshot = model.Snapshot();
         state.pageOpen = pageOpen;
         state.pageVisible = pageVisible;
         state.accountSignedIn = options.accountSignedIn && options.accountSignedIn();
         state.error = error;
         if (audioRequested) state.audio = audio;
-        return ui::EncodeMusicPageState(state);
+        return state;
+    }
+
+    // Every full state is posted to the page; the last one is the baseline
+    // that later playback ticks are compared against.
+    std::wstring PublishLocked(ui::MusicPageState state) const {
+        state.snapshot = model.Snapshot();
+        auto message = ui::EncodeMusicPageState(state);
+        publishedPage = std::move(state);
+        return message;
+    }
+
+    std::wstring StateLocked() const { return PublishLocked(PageFieldsLocked()); }
+
+    // Playback ticks re-arm the notification several times a second. While
+    // only the timeline, status and analysis moved, skip re-sending the queue.
+    std::wstring NotificationLocked() const {
+        auto state = PageFieldsLocked();
+        if (publishedPage && ui::SameMusicPageStructure(*publishedPage, state, model.Snapshot()))
+            return ui::EncodeMusicTimeline(model.Snapshot());
+        return PublishLocked(std::move(state));
     }
 
     void QueueLocked(Operation operation) {
@@ -1452,6 +1472,8 @@ private:
     bool pageDismissed = false;
     bool pageRequestsActive = false;
     bool pendingNotification = false;
+    // Guarded by mutex; written by the const state encoders.
+    mutable std::optional<ui::MusicPageState> publishedPage;
     bool hostActive = false;
     bool closeSent = false;
     bool stopWorker = false;

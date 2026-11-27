@@ -3,6 +3,7 @@ import {createMusicMaterialScene} from './music-material/scene.js';
 export {registerMusicMaterialSceneSource} from './music-material/registry.js';
 
 const mounts=new WeakMap();
+const ERROR_RECHECK_MS=1000;
 
 /**
  * Mount on the WHOLE player bar. Caller owns position, size, transparent chrome,
@@ -24,7 +25,7 @@ export function mountMusicMaterial(surface,{getScene=()=>null,root,visible=true,
   let requested=visible===true,disposed=false,lost=false,failed=false;
   let renderer=null,sceneCapture=null,frame=null,background=null,frames=0;
   let state='initializing',sceneState={iframes:0,canvases:0,text:0,issues:[],needsPolling:false};
-  let lastIssues='';
+  let lastIssues='',errorsCheckedAt=-Infinity;
   const motion=win.matchMedia('(prefers-reduced-motion: reduce)');
   const setState=next=>{
     state=next;
@@ -82,14 +83,24 @@ export function mountMusicMaterial(surface,{getScene=()=>null,root,visible=true,
       });
       const gl=canvas.getContext('webgl2');
       if(gl.isContextLost()){lost=true;release();setState('context-lost');return;}
+      const poll=scene.needsPolling&&!immersiveHidden();
       // WebGL draw/upload errors do not throw; never clear fallback chrome for a failed frame.
-      if(gl.getError()!==gl.NO_ERROR)throw new Error('MUSIC_MATERIAL_WEBGL_RENDER_FAILED');
+      // getError waits for the GPU process, so once active a polling loop reads
+      // it once a second and on the frame that ends the loop. The error flags
+      // persist until read: a later check still falls back for an earlier frame.
+      const now=win.performance.now();
+      if(state!=='active'||!poll||now-errorsCheckedAt>=ERROR_RECHECK_MS){
+        errorsCheckedAt=now;
+        if(gl.getError()!==gl.NO_ERROR)throw new Error('MUSIC_MATERIAL_WEBGL_RENDER_FAILED');
+      }
       frames++;setState('active');
       const complete=String(scene.issues.length===0);
       if(canvas.dataset.musicMaterialSceneComplete!==complete)canvas.dataset.musicMaterialSceneComplete=complete;
       const key=scene.issues.join(',');
       if(key!==lastIssues){lastIssues=key;onIssue?.([...scene.issues]);}
-      if(scene.needsPolling&&!immersiveHidden())schedule();
+      // This frame just passed active(); the next draw checks it again, so
+      // polling need not walk the ancestors' computed styles twice per frame.
+      if(poll&&!disposed&&frame===null)frame=win.requestAnimationFrame(draw);
     }catch(error){
       failed=true;release();setState('fallback');onError?.(error);
     }

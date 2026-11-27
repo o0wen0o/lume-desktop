@@ -24,6 +24,8 @@ using Microsoft::WRL::ComPtr;
 constexpr std::size_t kBufferBytes = 64 * 1024;
 constexpr std::size_t kMaxSampleBytes = 4 * 1024 * 1024;
 constexpr std::size_t kBuffers = 4;
+// Upper bound on a wait for a finished buffer; waveOut normally signals sooner.
+constexpr DWORD kBufferWaitMs = 50;
 constexpr std::size_t kWindowFrames = 256;
 constexpr double kPi = 3.14159265358979323846;
 constexpr DWORD kAudioStream = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
@@ -83,8 +85,15 @@ struct WindowsAudioEngine::Impl {
 
     ~Impl() {
         Stop();
+        if (bufferEvent) CloseHandle(bufferEvent);
         if (mfStarted) MFShutdown();
         if (comStarted) CoUninitialize();
+    }
+
+    // Wakes Pump for a state change, whichever way it waits. Call under mutex.
+    void Notify() {
+        condition.notify_all();
+        if (bufferEvent) SetEvent(bufferEvent);
     }
 
     bool Initialize() {
@@ -140,7 +149,10 @@ struct WindowsAudioEngine::Impl {
         format.wBitsPerSample = 16;
         format.nBlockAlign = static_cast<WORD>(channels * 2);
         format.nAvgBytesPerSec = rate * format.nBlockAlign;
-        if (waveOutOpen(&output, WAVE_MAPPER, &format, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
+        // The event is signalled as each buffer finishes, so Pump refills it
+        // without polling. Without one, Pump polls the buffers instead.
+        if (waveOutOpen(&output, WAVE_MAPPER, &format, reinterpret_cast<DWORD_PTR>(bufferEvent), 0,
+                bufferEvent ? CALLBACK_EVENT : CALLBACK_NULL) != MMSYSERR_NOERROR) {
             output = nullptr;
             Stop();
             return false;
@@ -238,7 +250,7 @@ struct WindowsAudioEngine::Impl {
             std::lock_guard lock(mutex);
             stopping = true;
             playing = false;
-            condition.notify_all();
+            Notify();
         }
         if (worker.joinable()) worker.join();
         std::lock_guard lock(mutex);
@@ -388,8 +400,15 @@ struct WindowsAudioEngine::Impl {
             // Preroll has no audible buffers to pace. Continue decoding without
             // adding 10 ms per four discarded packets on a distant seek.
             if (discardBefore && !end && !failed && (playing || preparing)) continue;
-            condition.wait_for(lock, std::chrono::milliseconds(10),
-                [this] { return stopping || (!playing && !preparing); });
+            const auto idle = [this] { return stopping || (!playing && !preparing); };
+            if (!bufferEvent) condition.wait_for(lock, std::chrono::milliseconds(10), idle);
+            else if (!idle()) {
+                // A finished buffer or a Notify() ends the wait; an event set
+                // meanwhile is kept, so no wake is lost while unlocked.
+                lock.unlock();
+                WaitForSingleObject(bufferEvent, kBufferWaitMs);
+                lock.lock();
+            }
         }
         lock.unlock();
         if (SUCCEEDED(com)) CoUninitialize();
@@ -397,6 +416,8 @@ struct WindowsAudioEngine::Impl {
 
     mutable std::mutex mutex;
     std::condition_variable condition;
+    // Auto-reset: waveOut sets it on open, close and each finished buffer.
+    HANDLE bufferEvent = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     std::thread worker;
     ComPtr<IMFSourceReader> reader;
     std::unique_ptr<HttpFlacDecoder> flac;
@@ -428,7 +449,7 @@ bool WindowsAudioEngine::Play() {
     std::lock_guard lock(impl_->mutex);
     if (!impl_->loaded || impl_->failed || waveOutRestart(impl_->output) != MMSYSERR_NOERROR) return false;
     impl_->playing = true;
-    impl_->condition.notify_one();
+    impl_->Notify();
     return true;
 }
 
@@ -436,7 +457,7 @@ bool WindowsAudioEngine::Pause() {
     std::lock_guard lock(impl_->mutex);
     if (!impl_->loaded || waveOutPause(impl_->output) != MMSYSERR_NOERROR) return false;
     impl_->playing = false;
-    impl_->condition.notify_one();
+    impl_->Notify();
     return true;
 }
 
@@ -452,7 +473,7 @@ bool WindowsAudioEngine::Seek(double position) {
     impl_->seekTarget = target;
     ++impl_->generation;
     impl_->basePosition = target;
-    impl_->condition.notify_one();
+    impl_->Notify();
     return true;
 }
 
@@ -462,7 +483,7 @@ bool WindowsAudioEngine::Prepare(double position, bool follow) {
     impl_->preparing = true;
     impl_->followSeek = follow;
     impl_->seekStarted = std::chrono::steady_clock::now();
-    impl_->condition.notify_one();
+    impl_->Notify();
     return true;
 }
 

@@ -1,5 +1,9 @@
 const text = value => typeof value === 'string' ? value : '';
 const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+function clampTimeline(timeline, fallbackDuration = 0) {
+  const duration = Math.max(0, number(timeline?.duration, fallbackDuration));
+  return {position:Math.max(0,Math.min(duration,number(timeline?.position))),duration};
+}
 const membershipBadges = new Set(['qq-green-vip','qq-super-vip','netease-vip','netease-svip','kugou-vip','qishui-vip']);
 const audioQualities = new Set(['jyeffect','sky','jymaster','hires','lossless','high','standard']);
 
@@ -48,11 +52,10 @@ export function normalizeMusicState(message, previous = initialMusicState()) {
   if (!message || typeof message !== 'object') return previous;
   const queue = Array.isArray(message.queue) ? message.queue.slice(0,512).map(normalizeTrack).filter(Boolean) : previous.queue;
   const current = Object.hasOwn(message, 'current') ? normalizeTrack(message.current) : previous.current;
-  const duration = Math.max(0, number(message.timeline?.duration, current?.duration || 0));
   const changed = current?.id !== previous.current?.id || current?.source !== previous.current?.source ||
     (message.session !== undefined && message.session !== previous.session);
   return {...previous, ...message, account:{signedIn:message.account?.signedIn === true}, queue, current,
-    timeline:{position:Math.max(0,Math.min(duration,number(message.timeline?.position))),duration},
+    timeline:clampTimeline(message.timeline, current?.duration || 0),
     capabilities:{...previous.capabilities,...message.capabilities},
     lyrics:Array.isArray(message.lyrics) ? message.lyrics : changed ? [] : previous.lyrics,
     score:Object.hasOwn(message,'score') ? message.score ?? null : changed ? null : previous.score ?? null};
@@ -84,6 +87,14 @@ export function musicCommand(action, fields = {}, state = initialMusicState()) {
   else if (!['open','close','snapshot','login','logout','loadHome','play','pause','toggle','previous','next','clearQueue'].includes(wireAction))
     return null;
   return command;
+}
+
+// A playback tick: native sends it only while every other field still matches
+// the last full music-state, so the queue, current track and lyrics stay as they are.
+export function applyMusicTimeline(state, message) {
+  if(message.session!==state.session) return state;
+  return {...state,revision:message.revision,status:message.status,playing:message.playing,
+    timeline:clampTimeline(message.timeline),analysis:message.analysis};
 }
 
 // 音符律动: the current track's melody analysis; payload validation is in bridge.js.

@@ -3,6 +3,7 @@
 #include "vendor/nlohmann/json.hpp"
 
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 
 using lume::music::DecodeHostCommand;
@@ -113,6 +114,66 @@ int main() {
     const auto badLyrics = lume::ui::EncodeMusicLyrics({1, "netease:123",
         {{1, 3, "ab", {{1, 5, "ab"}}, "translation"}}});
     Expect(nlohmann::json::parse(badLyrics)["lines"].empty(), "shared lyric validation rejects out-of-line words");
+
+    // Playback ticks: only the timeline fields go out while the page structure holds.
+    using lume::ui::SameMusicPageStructure;
+    page.snapshot.session = 3;
+    page.snapshot.revision = 9;
+    page.snapshot.status = lume::music::PlaybackStatus::Playing;
+    page.snapshot.playing = true;
+    page.snapshot.position = 12.5;
+    page.snapshot.queue[0].duration = 180;
+    page.snapshot.current->duration = 180;
+    page.snapshot.analysis.energy = 0.5;
+    page.snapshot.analysis.bins[3] = 0.25;
+    const auto tick = nlohmann::json::parse(lume::ui::EncodeMusicTimeline(page.snapshot));
+    Expect(tick.size() == 8 && tick["version"] == 1 && tick["type"] == "music-timeline" &&
+        tick["session"] == 3 && tick["revision"] == 9 && tick["status"] == "playing" && tick["playing"] == true &&
+        tick["timeline"] == nlohmann::json({{"position", 12.5}, {"duration", 180.0}}) &&
+        tick["analysis"]["energy"] == 0.5 && tick["analysis"]["bins"].size() == 32 && tick["analysis"]["bins"][3] == 0.25,
+        "timeline tick carries exactly the playback fields");
+    Expect(tick.dump().find("opaque") == std::string::npos, "timeline tick never repeats the queue");
+    page.snapshot.current.reset();
+    Expect(nlohmann::json::parse(lume::ui::EncodeMusicTimeline(page.snapshot))["timeline"]["duration"] == 0.0,
+        "no current track has no duration");
+    page.snapshot.current = page.snapshot.queue[0];
+
+    auto tickOnly = page;
+    tickOnly.snapshot.position = 13;
+    tickOnly.snapshot.revision = 10;
+    tickOnly.snapshot.playing = false;
+    tickOnly.snapshot.status = lume::music::PlaybackStatus::Paused;
+    tickOnly.snapshot.analysis = {};
+    tickOnly.snapshot.queue[0].source = tickOnly.snapshot.current->source = "C:/private/other.flac";
+    Expect(SameMusicPageStructure(page, tickOnly), "progress, status, analysis and unprojected sources keep the structure");
+    const std::function<void(lume::ui::MusicPageState&)> structural[] = {
+        [](auto& s) { ++s.snapshot.session; },
+        [](auto& s) { s.snapshot.queue.push_back(s.snapshot.queue[0]); },
+        [](auto& s) { s.snapshot.queue[0].title = "renamed"; },
+        [](auto& s) { s.snapshot.queue[0].artwork = "https://example.invalid/cover.png"; },
+        [](auto& s) { s.snapshot.current->membershipBadge = "qq-green-vip"; },
+        [](auto& s) { s.snapshot.current->duration = 181; },
+        [](auto& s) { s.snapshot.current.reset(); },
+        [](auto& s) { s.snapshot.currentIndex = 1; },
+        [](auto& s) { s.snapshot.repeat = lume::music::RepeatMode::All; },
+        [](auto& s) { s.snapshot.shuffle = true; },
+        [](auto& s) { s.snapshot.volume = 0.5; },
+        [](auto& s) { s.snapshot.muted = true; },
+        [](auto& s) { s.pageOpen = !s.pageOpen; },
+        [](auto& s) { s.pageVisible = !s.pageVisible; },
+        [](auto& s) { s.accountSignedIn = !s.accountSignedIn; },
+        [](auto& s) { s.error = "music-playback-stopped"; },
+        [](auto& s) { s.audio = lume::music::AudioQualityState{}; },
+    };
+    for (const auto& change : structural) {
+        auto changed = page;
+        change(changed);
+        Expect(!SameMusicPageStructure(page, changed), "any other projected field needs a full music-state");
+    }
+    page.audio = lume::music::AudioQualityState{};
+    auto audio = page;
+    audio.audio->bitrate = 320000;
+    Expect(SameMusicPageStructure(page, page) && !SameMusicPageStructure(page, audio), "audio quality changes are structural");
 
     std::cout << "music host protocol behavior passed\n";
     return 0;

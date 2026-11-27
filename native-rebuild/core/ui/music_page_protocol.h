@@ -68,6 +68,18 @@ struct MusicLyricsMessage {
 
 std::optional<MusicPageCommand> ParseMusicPageJson(std::wstring_view json) noexcept;
 std::wstring EncodeMusicPageState(const MusicPageState& state);
+// Playback ticks: status, playing, timeline and analysis of the same session.
+// Sent instead of a full music-state while SameMusicPageStructure holds
+// against the last full state the page received.
+std::wstring EncodeMusicTimeline(const music::MusicSnapshot& snapshot);
+// True when every field of `next` outside EncodeMusicTimeline's matches `published`.
+// `snapshot` stands in for next.snapshot, so a caller can compare the model's
+// snapshot in place instead of copying its queue on every tick.
+bool SameMusicPageStructure(const MusicPageState& published, const MusicPageState& next,
+    const music::MusicSnapshot& snapshot);
+inline bool SameMusicPageStructure(const MusicPageState& published, const MusicPageState& next) {
+    return SameMusicPageStructure(published, next, next.snapshot);
+}
 std::wstring EncodeMusicWidgetState(const music::MusicSnapshot& snapshot);
 std::wstring EncodeMusicLyrics(const MusicLyricsMessage& lyrics);
 // 音符律动 melody analysis of the current track (pitch frames and beat grid).

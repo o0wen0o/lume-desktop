@@ -485,7 +485,8 @@ public:
         window_layer::applicationCeiling=[] { return ApplicationCeiling(Host()); };
         window_layer::desktopForeground=[] { return DesktopForeground(Host()); };
         window_layer::Start(protectFullscreen);
-        SetTimer(window_, PolicyTimer, 250, nullptr);
+        policyInterval_ = 0;
+        PolicyBurst();
         Hook();
         // A clicked widget is lifted above other windows. Once the user moves on
         // to anything else, it returns to the desktop layer; otherwise closing or
@@ -512,6 +513,22 @@ public:
 private:
     static constexpr UINT_PTR SweepTimer = 1, SettleTimer = 2, DesktopTimer = 3, PolicyTimer = 4;
     static constexpr UINT PolicyMessage = WM_APP + 0x7d1;
+    // The hooks report foreground changes and foreground moves at once. The
+    // notification state (exclusive fullscreen, presentation), cloaking and the
+    // balanced-mode resume delay change without an event, often shortly after
+    // one. Poll quickly for a while after an event, otherwise as a slow fallback.
+    static constexpr UINT PolicyFastMs = 250, PolicySlowMs = 1500;
+    static constexpr ULONGLONG PolicyBurstMs = 2000;
+    void PolicyBurst() {
+        policyFastUntil_ = GetTickCount64() + PolicyBurstMs;
+        SchedulePolicy();
+    }
+    void SchedulePolicy() {
+        const UINT interval = GetTickCount64() < policyFastUntil_ ? PolicyFastMs : PolicySlowMs;
+        if (interval == policyInterval_) return;
+        policyInterval_ = interval;
+        SetTimer(window_, PolicyTimer, interval, nullptr);
+    }
     static void CALLBACK Location(HWINEVENTHOOK, DWORD, HWND window, LONG object, LONG, DWORD, DWORD) {
         if (current_ && !current_->policyPending_ && object == OBJID_WINDOW && window == GetForegroundWindow())
             current_->policyPending_=PostMessageW(current_->window_, PolicyMessage, 0, 0)!=FALSE;
@@ -557,6 +574,7 @@ public:
     // Called for every foreground change; public for tests.
     static void ForegroundChanged(HWND window) {
         window_layer::Refresh();
+        if (current_) current_->PolicyBurst();
         const bool wasDesktop = foregroundDesktop != nullptr;
         const HWND host = Host();
         foregroundDesktop = IsDesktopInteractionForeground(window, host) ? host : nullptr;
@@ -589,13 +607,12 @@ private:
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (!self) return DefWindowProcW(window, message, w, l);
-        if (message == PolicyMessage || (message == WM_TIMER && w == PolicyTimer)) {
+        // A monitor change is broadcast to top-level windows only.
+        if (message == PolicyMessage || message == WM_DISPLAYCHANGE || (message == WM_TIMER && w == PolicyTimer)) {
             self->policyPending_=false;
             window_layer::Refresh();
-            if(self->slowPolicy_!=window_layer::balancedIdle) {
-                self->slowPolicy_=window_layer::balancedIdle;
-                SetTimer(window,PolicyTimer,self->slowPolicy_ ? 1500 : 250,nullptr);
-            }
+            if (message != WM_TIMER) self->PolicyBurst();
+            else self->SchedulePolicy();
             return 0;
         }
         if (message == self->taskbarCreated_ && self->taskbarCreated_) {
@@ -624,6 +641,8 @@ private:
     DWORD hookProcess_ = 0;
     UINT taskbarCreated_ = 0;
     unsigned sweeps_ = 0;
-    bool policyPending_ = false, slowPolicy_ = false;
+    UINT policyInterval_ = 0;
+    ULONGLONG policyFastUntil_ = 0;
+    bool policyPending_ = false;
 };
 }  // namespace lume::platform::windows::desktop_level

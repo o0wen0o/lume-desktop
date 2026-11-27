@@ -147,6 +147,7 @@ function validCalendarMessage(m) {
 }
 const musicMembershipBadges = ["qq-green-vip","qq-super-vip","netease-vip","netease-svip","kugou-vip"];
 const musicAudioQualities = ["standard","high","lossless","hires","jyeffect","sky","jymaster"];
+const musicStatuses = ["empty", "ready", "playing", "paused", "error"];
 const musicTrack = value => exactKeys(value, ["id", "title", "artist", "album", "artwork", "duration"], ["source","vipRequired","membershipBadge"]) &&
   typeof value.id === "string" && value.id.length > 0 && value.id.length <= 128 &&
   ["title", "artist", "album", "artwork"].every(key => typeof value[key] === "string" && value[key].length <= 262144) &&
@@ -197,17 +198,30 @@ export function validMusicScore(m) {
     Array.isArray(m.beats) && m.beats.length <= 4000 &&
     m.beats.every((value, index) => Number.isFinite(value) && value >= 0 && value <= 86400 && (!index || value > m.beats[index - 1]));
 }
+// The playback fields shared by a full music-state and a music-timeline tick.
+function validMusicPlayback(m) {
+  return musicStatuses.includes(m.status) &&
+    Number.isSafeInteger(m.session) && Number.isSafeInteger(m.revision) && m.revision >= 0 && typeof m.playing === "boolean" &&
+    exactKeys(m.timeline, ["position", "duration"]) && Number.isFinite(m.timeline.position) && m.timeline.position >= 0 &&
+    Number.isFinite(m.timeline.duration) && m.timeline.duration >= 0;
+}
+function validMusicAnalysis(value) {
+  return exactKeys(value,['energy','bins'])&&Number.isFinite(value.energy)&&
+    value.energy>=0&&value.energy<=1&&Array.isArray(value.bins)&&value.bins.length===32&&
+    value.bins.every(bin=>Number.isFinite(bin)&&bin>=0&&bin<=1);
+}
+function validMusicTimeline(m) {
+  return exactKeys(m, ["version", "type", "session", "revision", "status", "playing", "timeline", "analysis"]) &&
+    validMusicPlayback(m) && validMusicAnalysis(m.analysis);
+}
 function validMusicSnapshot(m) {
   const track = value => value === null || musicTrack(value);
   const capabilityKeys = ["canPrevious", "canNext", "canToggle", "canSeek"];
   return exactKeys(m, ["version", "type", "status", "queue", "current", "currentIndex", "timeline", "playing", "repeat", "shuffle", "session", "revision", "capabilities", "pageOpen", "pageVisible", "account", "error"],["volume","muted","analysis","audio"]) &&
-    ["empty", "ready", "playing", "paused", "error"].includes(m.status) &&
+    validMusicPlayback(m) &&
     Array.isArray(m.queue) && m.queue.length <= 512 && m.queue.every(musicTrack) && track(m.current) &&
-    Number.isSafeInteger(m.currentIndex) && m.currentIndex >= 0 && Number.isSafeInteger(m.session) &&
-    Number.isSafeInteger(m.revision) && m.revision >= 0 && typeof m.playing === "boolean" &&
+    Number.isSafeInteger(m.currentIndex) && m.currentIndex >= 0 &&
     ["none", "one", "all"].includes(m.repeat) && typeof m.shuffle === "boolean" &&
-    exactKeys(m.timeline, ["position", "duration"]) && Number.isFinite(m.timeline.position) && m.timeline.position >= 0 &&
-    Number.isFinite(m.timeline.duration) && m.timeline.duration >= 0 &&
     exactKeys(m.capabilities, capabilityKeys) && capabilityKeys.every(key => typeof m.capabilities[key] === "boolean") &&
     exactKeys(m.account, ["signedIn"]) && typeof m.account.signedIn === "boolean" && typeof m.pageOpen === "boolean" &&
     typeof m.pageVisible === "boolean" && typeof m.error === "string" && m.error.length <= 128 &&
@@ -218,14 +232,12 @@ function validMusicSnapshot(m) {
       musicAudioQualities.includes(m.audio.requestedQuality)&&
       (m.audio.quality===''||musicAudioQualities.includes(m.audio.quality))&&
       integerIn(m.audio.bitrate,0,10000000)) &&
-    (m.analysis===undefined||exactKeys(m.analysis,['energy','bins'])&&Number.isFinite(m.analysis.energy)&&
-      m.analysis.energy>=0&&m.analysis.energy<=1&&Array.isArray(m.analysis.bins)&&m.analysis.bins.length===32&&
-      m.analysis.bins.every(value=>Number.isFinite(value)&&value>=0&&value<=1));
+    (m.analysis===undefined||validMusicAnalysis(m.analysis));
 }
 function validMusicWidgetState(m) {
   return exactKeys(m, ["version", "type", "session", "revision", "title", "artist", "artwork", "status", "playing", "position", "duration", "capabilities"]) &&
     musicSession(m.session) && Number.isSafeInteger(m.revision) && m.revision >= 0 &&
-    ["empty", "ready", "playing", "paused", "error"].includes(m.status) &&
+    musicStatuses.includes(m.status) &&
     typeof m.title === "string" && typeof m.artist === "string" && typeof m.artwork === "string" &&
     typeof m.playing === "boolean" && Number.isFinite(m.position) && m.position >= 0 && Number.isFinite(m.duration) && m.duration >= 0 &&
     exactKeys(m.capabilities, ["canPrevious", "canNext", "canToggle", "canSeek"]) &&
@@ -347,6 +359,7 @@ export function validHostMessage(m) {
   if (m.type === "app-settings-state") return validApplicationSettingsState(m);
   if (m.type === "app-update-notice") return validUpdateNotice(m);
   if (m.type === "music-state") return validMusicSnapshot(m);
+  if (m.type === "music-timeline") return validMusicTimeline(m);
   if (m.type === "music-preferences-state") return validMusicPreferencesMessage(m);
   if (m.type === "music-background-state") return validMusicBackgroundMessage(m);
   if (m.type === "music-provider-account-state") return validMusicProviderAccountMessage(m);

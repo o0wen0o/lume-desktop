@@ -65,7 +65,7 @@ import { mountApplicationSettings } from "./application-settings.js";
 import { createNoticeController } from "./notice.js";
 import { createLumeModalController } from "./lume-modal.js";
 import { setLanguage, t } from "./localization.js";
-import { initialMusicState, normalizeMusicState, applyMusicLyrics, applyMusicScore } from "./music-runtime-state.js";
+import { initialMusicState, normalizeMusicState, applyMusicLyrics, applyMusicScore, applyMusicTimeline } from "./music-runtime-state.js";
 import { DIAGNOSTICS_ENABLED, createDiagnosticsRecorder, buildDiagnosticReport, diagnosticReportText } from "./diagnostics.js";
 const bridge = createBridge();
 const diagnosticsRecorder = createDiagnosticsRecorder({enabled:DIAGNOSTICS_ENABLED});
@@ -374,6 +374,14 @@ function dispatch(event) {
     musicRuntime?.updateMusicState(musicState);
     if(previousKey!==`${musicState.session}:${musicState.current?.id || ""}:${musicState.current?.source || ""}`) musicLyricsRequestKey="";
     requestMusicLyrics();
+    return;
+  }
+  if (event.type === "host" && event.message.type === "music-timeline") {
+    const next=applyMusicTimeline(musicState,event.message);
+    if(next!==musicState) {
+      musicState=next;
+      musicRuntime?.updateMusicState(musicState);
+    }
     return;
   }
   if (event.type === "host" && event.message.type === "resource-snapshot") {

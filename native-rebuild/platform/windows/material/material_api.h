@@ -78,7 +78,12 @@ struct LumeMaterialStatus {
     uint32_t size,initialized,frameReady,failed,frames;
     int32_t lastError;
     uint32_t sources,readySources,scenePixels,surfacePixels;
+    // Render-loop passes that rebuilt the scene, presented or not. An idle
+    // material only adds its bounded fallback wakes.
+    uint32_t scenePasses;
 };
+// Inspect also fills a caller's status without scenePasses.
+inline constexpr uint32_t LumeMaterialStatusV1Size=offsetof(LumeMaterialStatus,scenePasses);
 struct LumeMaterialStatisticsData { uint32_t size,users,devices,captures; };
 using LumeMaterialHandle=uint64_t;
 using LumeMaterialAttachFn=LumeMaterialHandle (__cdecl*)(const LumeMaterialParameters*);

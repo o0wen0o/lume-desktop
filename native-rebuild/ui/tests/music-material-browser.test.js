@@ -105,6 +105,88 @@ test('static lyric text stops glass frames and invalidates on edits and CSS moti
     assert.equal(await page.evaluate(()=>material.snapshot().pendingFrame),false,'the frame loop settles after motion');
     await page.evaluate(()=>material.dispose());await page.close();
   }));
+test('polling glass reads taint and GL errors back rarely and still falls back',
+  {skip:!enabled,timeout:60000},()=>harness(async({browser,base})=>{
+    const foreign=base.replace('127.0.0.1','localhost');
+    const open=async()=>{
+      const page=await browser.newPage({viewport:{width:1100,height:760}}),errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      await setup(page,base);
+      await page.route(`${foreign}/**`,route=>route.continue());
+      await page.evaluate(()=>{
+        const counts=window.readbacks={getImageData:0,getError:0};
+        const read=CanvasRenderingContext2D.prototype.getImageData;
+        CanvasRenderingContext2D.prototype.getImageData=function(...args){counts.getImageData++;return read.apply(this,args);};
+        const getError=WebGL2RenderingContext.prototype.getError;
+        WebGL2RenderingContext.prototype.getError=function(){counts.getError++;return getError.call(this);};
+        // A drawn effect canvas under the bar keeps the material polling every frame.
+        window.addEffect=()=>{
+          const effect=document.createElement('canvas');effect.dataset.visualizerEffect='';effect.width=effect.height=200;
+          Object.assign(effect.style,{position:'absolute',left:'0',bottom:'0',width:'100%',height:'300px'});
+          effect.getContext('2d').fillRect(0,0,200,200);
+          document.getElementById('effects').append(effect);material.update();return effect;
+        };
+        window.foreignImage=async url=>{const image=new Image();image.src=url;await image.decode();return image;};
+        window.failDraws=()=>{
+          const draw=WebGL2RenderingContext.prototype.drawArrays;
+          WebGL2RenderingContext.prototype.drawArrays=function(mode,first,count){
+            return draw.call(this,mode,first,this.canvas.hasAttribute('data-music-material')?-1:count);
+          };
+        };
+        // Once the material falls back: successful frames drawn and milliseconds since the call.
+        window.untilFallback=()=>new Promise(resolve=>{
+          const frames=material.snapshot().frames,start=performance.now();
+          const check=()=>material.snapshot().state==='fallback'?
+            resolve({frames:material.snapshot().frames-frames,ms:performance.now()-start}):requestAnimationFrame(check);
+          check();
+        });
+      });
+      return {page,errors};
+    };
+    const icon=`${foreign}/assets/icons/island-compact/clock.png`;
+    const closeAfterFallback=async(page,errors,code)=>{
+      assert.deepEqual(await page.evaluate(()=>materialErrors),[code]);
+      assert.deepEqual(errors,[]);
+      await page.close();
+    };
+
+    let {page,errors}=await open();
+    await page.evaluate(()=>{window.effect=addEffect();});
+    await page.waitForFunction(()=>material.snapshot().scene.canvases>0&&material.snapshot().pendingFrame);
+    const before=await page.evaluate(()=>({...readbacks,frames:material.snapshot().frames}));
+    await page.waitForTimeout(1500);
+    const after=await page.evaluate(()=>({...readbacks,frames:material.snapshot().frames}));
+    assert.ok(after.frames-before.frames>30,'the drawn canvas keeps the glass polling');
+    assert.ok(after.getImageData-before.getImageData<=3,`taint readback is not per frame: ${JSON.stringify([before,after])}`);
+    assert.ok(after.getError-before.getError<=3,`GL error readback is not per frame: ${JSON.stringify([before,after])}`);
+    await page.evaluate(async icon=>effect.getContext('2d').drawImage(await foreignImage(icon),0,0,200,200),icon);
+    await page.waitForFunction(()=>material.snapshot().state==='fallback',null,{timeout:3000});
+    assert.deepEqual(await page.evaluate(()=>materialErrors),['MUSIC_MATERIAL_TAINTED_SCENE'],'a source tainted later still falls back');
+    // A new tainted source is read back on the first frame that draws it.
+    const late=await page.evaluate(async icon=>{
+      effect.remove();window.material=mount();materialErrors.length=0;addEffect();
+      while(material.snapshot().frames<5)await new Promise(requestAnimationFrame);
+      const image=await foreignImage(icon),fallback=untilFallback();
+      addEffect().getContext('2d').drawImage(image,0,0,200,200);
+      return fallback;
+    },icon);
+    assert.equal(late.frames,0,'no frame shows a newly added tainted source');
+    await closeAfterFallback(page,errors,'MUSIC_MATERIAL_TAINTED_SCENE');
+
+    ({page,errors}=await open());
+    await page.evaluate(()=>{window.effect=addEffect();});
+    await page.waitForFunction(()=>material.snapshot().pendingFrame&&material.snapshot().frames>5);
+    const polled=await page.evaluate(()=>{const fallback=untilFallback();failDraws();return fallback;});
+    assert.ok(polled.ms<1500,`a polled GL error falls back within the recheck interval: ${JSON.stringify(polled)}`);
+    await closeAfterFallback(page,errors,'MUSIC_MATERIAL_WEBGL_RENDER_FAILED');
+
+    ({page,errors}=await open());
+    await settle(page);
+    assert.equal(await page.evaluate(()=>material.snapshot().pendingFrame),false,'the bare fixture does not poll');
+    const single=await page.evaluate(()=>{const fallback=untilFallback();failDraws();material.update();return fallback;});
+    assert.equal(single.frames,0,'a frame that ends polling checks GL errors before it counts as drawn');
+    await closeAfterFallback(page,errors,'MUSIC_MATERIAL_WEBGL_RENDER_FAILED');
+  }));
 test('Lumiere original runtime draws lyrics, seeks, hides, resumes and releases',
   {skip:!enabled,timeout:120000},()=>harness(async({browser,base})=>{
     const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1.5}),errors=[];

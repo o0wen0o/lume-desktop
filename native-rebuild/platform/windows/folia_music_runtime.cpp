@@ -17,6 +17,8 @@ namespace lume::platform::windows {
 namespace {
 using music::auth::Json;
 using music::auth::Provider;
+// Providers whose native credential files init migrates into the runtime store.
+constexpr Provider LegacyProviders[] = {Provider::Netease, Provider::QQ, Provider::Kugou};
 constexpr std::size_t FrameLimit = 8 * 1024 * 1024;
 std::filesystem::path ExecutableDirectory() {
     wchar_t value[32768]{};
@@ -208,7 +210,7 @@ struct FoliaMusicRuntime::Impl {
         reader = std::thread([this] { ReadLoop(); });
         writer = std::thread([this] { WriteLoop(); });
         Json legacy = Json::object();
-        for (const auto provider : {Provider::Netease, Provider::QQ, Provider::Kugou}) {
+        for (const auto provider : LegacyProviders) {
             try { legacy[music::auth::Name(provider)] = music::auth::LoadCredentials(root, provider); }
             catch (...) { /* Keep an unreadable old file in place for recovery. */ }
         }
@@ -274,6 +276,17 @@ void FoliaMusicRuntime::Shutdown() { impl_->Shutdown(); }
 bool FoliaMusicRuntime::Available() const {
     try { return !impl_->closed && FoliaRuntimeAvailable(ExecutableDirectory(), impl_->root); }
     catch (...) { return false; }
+}
+bool FoliaMusicRuntime::HasSavedAccounts() const {
+    // secure-store.cjs keeps every provider's session in this one file; init
+    // migrates the legacy native files into it.
+    std::error_code error;
+    if (std::filesystem::exists(impl_->root / L"folia-accounts.dpapi", error) || error) return true;
+    for (const auto provider : LegacyProviders) {
+        try { if (!music::auth::LoadCredentials(impl_->root, provider).empty()) return true; }
+        catch (...) { return true; }
+    }
+    return false;
 }
 void FoliaMusicRuntime::Prepare(const music::auth::Cancelled& cancelled,
     const std::function<void(std::string_view)>& phase) {

@@ -6,12 +6,14 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <iostream>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <utility>
 #include <vector>
 #include <objbase.h>
 template<class T> T Resolve(HMODULE module,const char* name){const FARPROC address=GetProcAddress(module,name);T result=nullptr;static_assert(sizeof(result)==sizeof(address));std::memcpy(&result,&address,sizeof(result));return result;}
@@ -55,6 +57,62 @@ void ExpectShellSafeSurface(HWND owner,unsigned bottomInset=0){
         "small material HWND never covers a complete physical monitor");
  Expect(bounds.right-bounds.left<=body.right-body.left+128&&bounds.bottom-bounds.top<=body.bottom-body.top+128,
         "native canvas bounds follow the lens instead of spanning the virtual desktop");
+}
+// A glass thread that opened a capture can be woken by every window event,
+// cursor moves included. A material must not rebuild its scene for such a wake
+// when nothing it shows changed. Passes that presented a frame are ones whose
+// scene did change (the real desktop around the fixture may keep changing);
+// every other pass must come from the bounded fallback wake (250 ms with the
+// window-event hook). The cursor moves where no test or material window is, so
+// no mouse message reaches a glass thread, and is put back afterwards.
+void IdleCursorScenario(LumeMaterialInspectFn inspect,std::initializer_list<std::pair<LumeMaterialHandle,const char*>> materials,
+                        std::initializer_list<HWND> avoid){
+ MONITORINFO monitor{sizeof(monitor)};
+ Expect(GetMonitorInfoW(MonitorFromPoint({0,0},MONITOR_DEFAULTTOPRIMARY),&monitor)!=FALSE,"read primary monitor");
+ const auto clear=[&](POINT point){
+   for(const HWND window:avoid){
+     RECT r{};if(!window||!GetWindowRect(window,&r))continue;
+     InflateRect(&r,32,32);if(PtInRect(&r,point))return false;
+   }
+   return true;
+ };
+ const LONG y=(monitor.rcWork.top+monitor.rcWork.bottom)/2;
+ const POINT from{monitor.rcWork.right-260,y},to{monitor.rcWork.right-60,y};
+ if(!clear(from)||!clear(to)){std::cout<<"idle cursor check skipped: no free cursor path on the primary monitor\n";return;}
+ const auto read=[&](LumeMaterialHandle handle){
+   LumeMaterialStatus status{};status.size=sizeof(status);
+   Expect(inspect(handle,&status)&&!status.failed,"inspect material for idle cursor check");
+   return status;
+ };
+ Pump(800);
+ std::vector<LumeMaterialStatus> before;
+ for(const auto& material:materials)before.push_back(read(material.first));
+ POINT saved{};GetCursorPos(&saved);
+ const LONG vx=GetSystemMetrics(SM_XVIRTUALSCREEN),vy=GetSystemMetrics(SM_YVIRTUALSCREEN);
+ const LONG vw=(std::max)(1,GetSystemMetrics(SM_CXVIRTUALSCREEN)-1),vh=(std::max)(1,GetSystemMetrics(SM_CYVIRTUALSCREEN)-1);
+ const auto started=GetTickCount64();
+ constexpr int moves=60;
+ for(int n=0;n<moves;++n){
+   // Synthesized input travels the same path as a real mouse.
+   const LONG x=n%2?to.x-n:from.x+n;
+   INPUT input{};input.type=INPUT_MOUSE;
+   input.mi.dx=MulDiv(x-vx,65535,vw);input.mi.dy=MulDiv(y-vy,65535,vh);
+   input.mi.dwFlags=MOUSEEVENTF_MOVE|MOUSEEVENTF_ABSOLUTE|MOUSEEVENTF_VIRTUALDESK;
+   SendInput(1,&input,sizeof(input));
+   Pump(10);
+ }
+ const auto elapsed=GetTickCount64()-started;
+ SetCursorPos(saved.x,saved.y);
+ const auto allowed=static_cast<unsigned>(elapsed/250)+4;
+ std::size_t index=0;
+ for(const auto& [handle,name]:materials){
+   const auto after=read(handle);const auto& prior=before[index++];
+   const unsigned passes=after.scenePasses-prior.scenePasses,frames=after.frames-prior.frames;
+   const unsigned unpresented=passes>frames?passes-frames:0;
+   std::cout<<"idle cursor "<<name<<": moves="<<moves<<" elapsedMs="<<elapsed<<" scenePasses="<<passes
+            <<" frames="<<frames<<" unpresented="<<unpresented<<" allowed="<<allowed<<'\n';
+   Expect(unpresented<=allowed,"cursor moves do not rebuild an unchanged material's scene");
+ }
 }
 void ContinuousMoveScenario(HWND owner, LumeMaterialHandle handle, LumeMaterialInspectFn inspect, const char* material) {
  const HWND surface=SurfaceFor(owner);
@@ -316,6 +374,11 @@ int main(int argc,char**argv){
  std::cout<<"liquid frames="<<sa.frames<<" ready="<<sa.frameReady<<" hr="<<std::hex<<sa.lastError<<std::dec<<"; frosted frames="<<sb.frames<<" ready="<<sb.frameReady<<" hr="<<std::hex<<sb.lastError<<std::dec<<'\n';
  LumeMaterialStatisticsData s{};s.size=sizeof(s);Expect(statistics(&s)&&s.users==2&&s.devices==1,"two windows share one GPU device");
  Expect(sa.frameReady&&sb.frameReady&&sa.frames&&sb.frames,"liquid and frosted present actual captured frames");
+ {
+   LumeMaterialStatus v1{};v1.size=LumeMaterialStatusV1Size;
+   Expect(inspect(a,&v1)&&v1.frameReady,"inspect still fills a status without scenePasses");
+ }
+ IdleCursorScenario(inspect,{{a,"liquid"},{b,"frosted"}},{background,owner,owner2,SurfaceFor(owner),SurfaceFor(owner2)});
  ExpectShellSafeSurface(owner);ExpectShellSafeSurface(owner2);
  // Ordinary foreground coverage pauses work without rebuilding the surface
  // or capture leases, so minimizing the covering application cannot flash.

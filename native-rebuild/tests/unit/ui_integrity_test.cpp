@@ -54,5 +54,27 @@ int main(){
     auto invalid=entries;invalid[0].relative=L"../settings.json";
     Check(PrepareUiDirectory(ui,backup,root/L"escape-cache",invalid).directory.empty()&&!fs::exists(root/L"settings.json"),"manifest paths cannot escape the dedicated UI tree");
     Check(PrepareUiDirectory(ui,backup,{},entries).directory.empty(),"failed cache availability does not launch unverified scripts");
-    std::cout<<"PASS UI integrity: real zero-file regression, exact hashes, cache repair/reuse, bad backup and path boundary; manifest="<<BuiltUiManifest().size()<<"\n";
+    // A file this process hashed is later checked by its stamp alone. An
+    // exclusive lock blocks reading it but not querying its attributes.
+    const auto settled=root/L"settled";
+    const std::vector<UiIntegrityEntry> one{entries[0]};
+    const auto file=settled/one[0].relative;
+    fs::create_directories(settled);
+    {
+        std::ifstream input(built/L"ui"/one[0].relative,std::ios::binary);std::ofstream output(file,std::ios::binary);
+        output<<input.rdbuf();Check(output.good(),"write a fresh copy");
+    }
+    const auto lock=[&]{return CreateFileW(file.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,0,nullptr);};
+    Check(PrepareUiDirectory(settled,{},{},one).directory==settled,"a fresh copy verifies");
+    auto held=lock();Check(held!=INVALID_HANDLE_VALUE,"lock the fresh copy");
+    Check(PrepareUiDirectory(settled,{},{},one).directory.empty(),"a file written in the last two seconds is read again");
+    CloseHandle(held);
+    Sleep(2100);
+    Check(PrepareUiDirectory(settled,{},{},one).directory==settled,"a settled copy verifies");
+    held=lock();Check(held!=INVALID_HANDLE_VALUE,"lock the settled copy");
+    Check(PrepareUiDirectory(settled,{},{},one).directory==settled,"an unchanged verified file is not read again");
+    CloseHandle(held);
+    Zero(settled,one[0]);
+    Check(PrepareUiDirectory(settled,{},{},one).damaged==1,"a file rewritten after it was verified is read again");
+    std::cout<<"PASS UI integrity: real zero-file regression, exact hashes, cache repair/reuse, bad backup, path boundary and verified-stamp reuse; manifest="<<BuiltUiManifest().size()<<"\n";
 }

@@ -79,6 +79,14 @@ try {
   receive({...snapshot,revision:3,playing:true,status:'playing',timeline:{position:22,duration:180}});
   assert.equal(find('[data-music-root]'),player);
   assert.equal(find('[data-music-progress]').value,'22');
+  const timelineTick=(session,position)=>({version:1,type:'music-timeline',session,revision:3,status:'playing',playing:true,
+    timeline:{position,duration:180},analysis:{energy:0,bins:Array(32).fill(0)}});
+  receive(timelineTick(7,23));
+  assert.equal(find('[data-music-root]'),player,'a timeline tick keeps the player subtree');
+  assert.equal(find('[data-music-progress]').value,'23');
+  assert.equal(musicCommands('loadLyrics').length,1,'timeline ticks do not request lyrics');
+  receive(timelineTick(6,90));
+  assert.equal(find('[data-music-progress]').value,'23','a tick from another session is ignored');
   click('[data-music-action="toggle"]');
   assert.equal(musicCommands('toggle').length,1,'one click sends one command');
   assert.equal(musicCommands('toggle')[0].session,7);

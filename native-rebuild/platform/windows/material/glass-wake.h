@@ -6,6 +6,7 @@
 #include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -49,9 +50,53 @@ public:
   }
 };
 
+// One out-of-context hook serves every scene in the process. The system wakes
+// a hooking thread for each event in the range, cursor moves included, before
+// any filter runs. A hook per glass thread multiplied that cost by the number
+// of surfaces and made every scene render again on each mouse move.
 class WindowEvents {
-  inline static thread_local WindowEvents* current_ = nullptr;
-  HWINEVENTHOOK hook_ = nullptr;
+  struct Hub {
+    std::mutex lifecycle;  // held across start and stop
+    std::mutex mutex;      // guards signals
+    std::vector<std::shared_ptr<WakeSignal>> signals;
+    std::thread thread;
+    HANDLE stop = nullptr;
+    size_t users = 0;
+    bool available = false;
+  };
+  // Never destroyed: a joinable thread must not reach a static destructor at
+  // process exit. The last subscriber always joins the thread.
+  static Hub& Shared() { static Hub* hub = new Hub; return *hub; }
+  static void Run(Hub* hub, HANDLE ready) {
+    MSG message{};
+    PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+    const HWINEVENTHOOK hook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
+        OnEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+    hub->available = hook != nullptr;
+    SetEvent(ready);
+    if (!hook) return;
+    while (MsgWaitForMultipleObjectsEx(1, &hub->stop, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 + 1)
+      while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&message);
+    UnhookWinEvent(hook);
+  }
+  static void Start(Hub& hub) {
+    hub.stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    const HANDLE ready = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (hub.stop && ready) {
+      try {
+        hub.thread = std::thread(Run, &hub, ready);
+        WaitForSingleObject(ready, INFINITE);
+      } catch (...) {}
+    }
+    if (ready) CloseHandle(ready);
+  }
+  static void Stop(Hub& hub) {
+    if (hub.stop) SetEvent(hub.stop);
+    if (hub.thread.joinable()) hub.thread.join();
+    if (hub.stop) CloseHandle(hub.stop);
+    hub.stop = nullptr;
+    hub.available = false;
+  }
   static bool IsDesktopIconWindow(HWND window) {
     for (HWND current = window; current; current = GetParent(current)) {
       wchar_t name[64]{};
@@ -64,9 +109,9 @@ class WindowEvents {
     return false;
   }
   std::shared_ptr<WakeSignal> signal_;
+  bool available_ = false;
   static void CALLBACK OnEvent(HWINEVENTHOOK, DWORD event, HWND window, LONG object,
       LONG child, DWORD, DWORD) {
-    if (!current_) return;
     if (event != EVENT_OBJECT_CREATE && event != EVENT_OBJECT_DESTROY &&
         event != EVENT_OBJECT_SHOW && event != EVENT_OBJECT_HIDE &&
         event != EVENT_OBJECT_REORDER && event != EVENT_OBJECT_LOCATIONCHANGE) return;
@@ -74,18 +119,32 @@ class WindowEvents {
     const bool desktopIconEvent = object == OBJID_CLIENT && IsDesktopIconWindow(window);
     if (!wholeWindowEvent && !desktopIconEvent) return;
     if (window && GetPropW(window, lume::window_ids::GlassSurfaceOwnerProp)) return;
-    current_->signal_->Notify();
+    auto& hub = Shared();
+    std::lock_guard<std::mutex> lock(hub.mutex);
+    for (const auto& signal : hub.signals) signal->Notify();
   }
 public:
   explicit WindowEvents(std::shared_ptr<WakeSignal> signal) : signal_(std::move(signal)) {
-    current_ = this;
-    hook_ = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_LOCATIONCHANGE, nullptr,
-        OnEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+    auto& hub = Shared();
+    std::lock_guard<std::mutex> lifecycle(hub.lifecycle);
+    if (hub.users++ == 0) Start(hub);
+    available_ = hub.available;
+    std::lock_guard<std::mutex> lock(hub.mutex);
+    hub.signals.push_back(signal_);
   }
-  ~WindowEvents() { if (hook_) UnhookWinEvent(hook_); current_ = nullptr; }
+  ~WindowEvents() {
+    auto& hub = Shared();
+    std::lock_guard<std::mutex> lifecycle(hub.lifecycle);
+    {
+      std::lock_guard<std::mutex> lock(hub.mutex);
+      const auto it = std::find(hub.signals.begin(), hub.signals.end(), signal_);
+      if (it != hub.signals.end()) hub.signals.erase(it);
+    }
+    if (--hub.users == 0) Stop(hub);
+  }
   WindowEvents(const WindowEvents&) = delete;
   WindowEvents& operator=(const WindowEvents&) = delete;
-  bool Available() const { return hook_ != nullptr; }
+  bool Available() const { return available_; }
 };
 
 }  // namespace lume_glass

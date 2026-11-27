@@ -623,7 +623,9 @@ void TestPendingLyricsWakeAndFairDrainUnderPlaybackTicks() {
         "confirmed load and play produce state ticks beside pending lyrics");
     const auto beforeState = wakes.load();
     const auto state = session.DrainNotification();
-    Check(state && HasText(*state, L"\"type\":\"music-state\""), "identity state is delivered before lyrics");
+    // playNow's own reply carried the new identity; these ticks may be timeline-only.
+    Check(state && (HasText(*state, L"\"type\":\"music-state\"") || HasText(*state, L"\"type\":\"music-timeline\"")),
+        "playback state is delivered before lyrics");
     Check(wakes > beforeState, "one-message drain rearms wake for pending lyrics");
     beforeTick = wakes.load();
     session.HandlePage(Command("play"));
@@ -933,6 +935,51 @@ void QueueId(MusicSession& session, const std::string& action, const std::string
     auto command = CommandWithId(action, id);
     command.session = SessionState(session).at("session").get<std::uint64_t>();
     session.HandlePage(command);
+}
+
+// Playback ticks re-arm the state notification several times a second. Once
+// the page holds a full music-state, a tick carries only the timeline; any
+// other change sends the whole state again.
+void TestPlaybackTicksCarryOnlyTheTimeline() {
+    auto fixture = std::make_shared<HostFixture>();
+    MusicSessionOptions options;
+    options.createHost = [fixture] { return std::make_unique<FakeHost>(fixture); };
+    MusicSession session(std::move(options));
+    session.SetQueue({QueueTrack("first"), QueueTrack("second")});
+    session.HandlePage(Command("open"));
+    session.HandlePage(Command("play"));
+    // The next state-bearing notification; lyrics may interleave.
+    const auto nextState = [&] {
+        nlohmann::json state;
+        Eventually([&] {
+            const auto message = session.DrainNotification();
+            if (!message) return false;
+            auto json = nlohmann::json::parse(*message);
+            const auto type = json.value("type", "");
+            if (type != "music-state" && type != "music-timeline") return false;
+            state = std::move(json);
+            return true;
+        }, 2000);
+        return state;
+    };
+    Check(Eventually([&] { return fixture->Audio().playing; }), "timeline fixture starts audio");
+    const auto session1 = SessionState(session).at("session");
+    auto tick = nextState();
+    Check(tick.value("type", "") == "music-timeline" && tick.size() == 8 && !tick.contains("queue") &&
+        tick.at("session") == session1 && tick.at("playing") == true && tick.at("analysis").at("bins").size() == 32,
+        "a playback tick sends only the timeline");
+    tick = nextState();
+    Check(tick.value("type", "") == "music-timeline", "ticks stay timeline-only while nothing else changes");
+
+    session.SetQueue({QueueTrack("second")});
+    const auto replaced = nextState();
+    Check(replaced.value("type", "") == "music-state" && replaced.at("queue").size() == 1,
+        "a queue change sends the whole state");
+    session.HandlePage(Command("play"));
+    Check(Eventually([&] { return fixture->Audio().playing; }), "replacement queue plays");
+    Check(nextState().value("type", "") == "music-timeline", "ticks after a full state are timeline-only again");
+    Check(HasText(session.State(), L"\"type\":\"music-state\""), "a page reload still receives the whole state");
+    session.Shutdown();
 }
 
 void TestPlayNowRequiresMatchingIndexAndId() {
@@ -2284,6 +2331,7 @@ int main(int argc, char** argv) {
     TestOnlyLatestPendingLyricsSurvives();
     TestLyricsDestructionJoinsActiveRead();
     TestQueueCommandsAndActualStop();
+    TestPlaybackTicksCarryOnlyTheTimeline();
     TestPlayNowRequiresMatchingIndexAndId();
     TestQueueIdentityAuthorizationAndPause();
     TestRapidOperationsAndLateEvents();

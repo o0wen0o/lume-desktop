@@ -23,6 +23,9 @@ constexpr auto Interval=std::chrono::milliseconds(16);  // about 60 frames a sec
 constexpr auto SilenceAfter=std::chrono::milliseconds(150);
 // After this much silence stop waking the UI until sound returns.
 constexpr auto IdleAfter=std::chrono::seconds(1);
+// While idle, look for sound returning less often. Well inside the 100 ms
+// loopback buffer, so no packet is lost; the bars start at most this late.
+constexpr auto IdleInterval=std::chrono::milliseconds(50);
 // Notifications normally route immediately; a cheap ID check also covers a
 // failed notification registration or a missed driver notification.
 constexpr auto RouteCheckInterval=std::chrono::seconds(1);
@@ -205,7 +208,7 @@ struct SpectrumCapture::State {
                 if(notify)notify();
             }
             lock.lock();
-            wake.wait_for(lock,Interval,[this]{return stop||!active;});
+            wake.wait_for(lock,idle?IdleInterval:Interval,[this]{return stop||!active;});
         }
         lock.unlock();
         stream.Close();device.Reset();route.Close();

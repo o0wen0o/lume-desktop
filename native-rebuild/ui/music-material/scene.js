@@ -8,6 +8,15 @@ const intersects=(a,b)=>a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.
 const intersect=(a,b)=>({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),
   right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)});
 const within=(root,selector)=>[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
+// A tainted scene must fail visibly: the renderer swallows the upload error and
+// would silently drop it. Reading a pixel back to detect taint stalls the GPU,
+// and once per polled frame it was most of the bar's main-thread cost. Only a
+// drawn source can taint the scene and the taint never clears, so check after
+// a source is drawn for the first time, and at this interval for a source that
+// has tainted itself since its last check.
+const TAINT_RECHECK_MS=1000;
+// True when a source drawn this frame was not covered by the last taint readback.
+const unchecked=(drawn,checked)=>{for(const source of drawn)if(!checked.has(source))return true;return false;};
 
 // Scene leaves retain the historical text/opacity/overflow painter. This is not
 // a screenshot engine: CSS masks, filters and rotated text remain its limitations.
@@ -15,6 +24,7 @@ export function createMusicMaterialScene(document) {
   const canvas=document.createElement('canvas');
   let context=canvas.getContext('2d',{alpha:true});
   const compositions=new Map(),frameBuffers=new Map();
+  let checkedSources=new Set(),checkedAt=-Infinity;
   const compositionFor=doc=>{
     if(!compositions.has(doc))compositions.set(doc,new LiquidGlassSceneComposition());
     return compositions.get(doc);
@@ -36,13 +46,13 @@ export function createMusicMaterialScene(document) {
       height/Math.max(1,bounds.bottom-bounds.top),0,0);
     context.translate(-bounds.left,-bounds.top);
     const stats={iframes:0,canvases:0,text:0,issues:[],needsPolling:false};
-    const visited=new Set(),visitedFrames=new Set();
+    const visited=new Set(),visitedFrames=new Set(),drawnSources=new Set();
     const issue=code=>{if(!stats.issues.includes(code))stats.issues.push(code);};
     // The compositor has already cropped/crossfaded media. Never decode it twice
     // or sample mediaSource (which would lose the outgoing image during a fade).
     if(background?.width>0&&background.height>0){
       const r=background.getBoundingClientRect();
-      if(r.width>0&&r.height>0)context.drawImage(background,r.left,r.top,r.width,r.height);
+      if(r.width>0&&r.height>0){context.drawImage(background,r.left,r.top,r.width,r.height);drawnSources.add(background);}
     }
 
     function paintRealm(target,realmRoot,clip,depth=0) {
@@ -74,7 +84,7 @@ export function createMusicMaterialScene(document) {
           try{
             const result=provider?.refresh();
             if(result?.then){issue('async-scene-provider');return false;}
-            ctx.drawImage(source,r.left,r.top,r.width,r.height);
+            ctx.drawImage(source,r.left,r.top,r.width,r.height);drawnSources.add(source);
             stats.canvases++;return true;
           }catch{issue('canvas-capture-failed');return false;}
         }});
@@ -149,9 +159,12 @@ export function createMusicMaterialScene(document) {
     }
     const hasContent=paintRealm(context,root,bounds);
     context.setTransform(1,0,0,1,0,0);
-    // Fail visibly on a tainted scene, instead of letting WebGL silently drop it.
-    try{context.getImageData(0,0,1,1);}
-    catch(error){canvas.width=1;throw new Error('MUSIC_MATERIAL_TAINTED_SCENE',{cause:error});}
+    const now=win.performance.now();
+    if(now-checkedAt>=TAINT_RECHECK_MS||unchecked(drawnSources,checkedSources)){
+      try{context.getImageData(0,0,1,1);}
+      catch(error){canvas.width=1;throw new Error('MUSIC_MATERIAL_TAINTED_SCENE',{cause:error});}
+      checkedSources=drawnSources;checkedAt=now;
+    }
     for(const doc of compositions.keys())if(!visited.has(doc))compositions.delete(doc);
     for(const [frame,buffer] of frameBuffers)if(!visitedFrames.has(frame)){
       buffer.canvas.width=buffer.canvas.height=1;frameBuffers.delete(frame);
@@ -161,7 +174,7 @@ export function createMusicMaterialScene(document) {
   return {
     capture,
     dispose(){
-      canvas.width=canvas.height=1;compositions.clear();context=null;
+      canvas.width=canvas.height=1;compositions.clear();context=null;checkedSources=new Set();
       for(const {canvas} of frameBuffers.values())canvas.width=canvas.height=1;
       frameBuffers.clear();
     },

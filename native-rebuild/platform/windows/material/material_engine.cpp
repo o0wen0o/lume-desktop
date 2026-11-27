@@ -91,6 +91,7 @@ struct GlassInstance {
   std::atomic<unsigned> desktopIconReady{0};
   std::atomic<unsigned> captureFrames{0};
   std::atomic<unsigned> deferredScenes{0};
+  std::atomic<unsigned> scenePasses{0};
   std::atomic<unsigned> surfaceHides{0};
   std::atomic<unsigned> scenePixels{0};
   std::atomic<unsigned> surfacePixels{0};
@@ -1159,6 +1160,7 @@ bool InitializeAndRun(GlassInstance* glass) {
     // Only the reserved wide-blur profile 4 uses the reduced backdrop; every
     // other profile (including the liquid path) needs the full-resolution scene.
     scene.SetBackdropScale(glass->opticalProfile.load(std::memory_order_relaxed) == 4 ? 4 : 1);
+    ++glass->scenePasses;
     if (IntersectRect(&monitorRegion, &region, &sampleBounds))
       sceneChanged = scene.Render(anchor&&IsWindow(anchor)?anchor:glass->owner,
           glass->surface, monitorRegion, device.Get(), context.Get(),contextLock,bindPipeline);
@@ -1192,8 +1194,24 @@ bool InitializeAndRun(GlassInstance* glass) {
       // Keep a bounded fallback for missed shell events and capture retries.
       // Do not consume the swap-chain semaphore until a frame is needed.
       const HANDLE wakeEvent = glass->wake->Handle();
-      MsgWaitForMultipleObjectsEx(1, &wakeEvent, windowEvents.Available() ? 250 : kIdleWakeFallbackMs,
-          QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+      // A glass thread that opened a Graphics Capture item is woken by every
+      // window event, cursor moves included, with no message to remove, even
+      // though the shared hook in glass-wake.h runs on another thread.
+      // Dispatch those here: only the wake event, a posted message or the
+      // timeout needs a new scene pass. Rendering again for each one cost a
+      // scene pass per mouse move on every thread that opened a capture.
+      const ULONGLONG idleUntil = GetTickCount64() + (windowEvents.Available() ? 250 : kIdleWakeFallbackMs);
+      for (ULONGLONG now = GetTickCount64(); now < idleUntil; now = GetTickCount64()) {
+        if (MsgWaitForMultipleObjectsEx(1, &wakeEvent, static_cast<DWORD>(idleUntil - now),
+                QS_ALLINPUT, MWMO_INPUTAVAILABLE) != WAIT_OBJECT_0 + 1) break;
+        bool posted = false;
+        MSG pending{};
+        while (PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+          posted = true; TranslateMessage(&pending); DispatchMessageW(&pending);
+        }
+        if (posted || glass->stop.load(std::memory_order_relaxed) ||
+            WaitForSingleObject(wakeEvent, 0) == WAIT_OBJECT_0) break;
+      }
       // A new press after an idle wait starts now, not 250ms in the past.
       interactionTime = std::chrono::steady_clock::now() - std::chrono::milliseconds(8);
       continue;
@@ -1644,10 +1662,12 @@ extern "C" __declspec(dllexport) void __cdecl LumeMaterialDetach(LumeMaterialHan
   WorkerRetirement().Retire(slot,g.release(),&DestroyRetiredWorker);
 }
 extern "C" __declspec(dllexport) int __cdecl LumeMaterialInspect(LumeMaterialHandle id,LumeMaterialStatus* s) {
-  if(!s||s->size!=sizeof(*s))return 0;
+  if(!s||(s->size!=sizeof(*s)&&s->size!=LumeMaterialStatusV1Size))return 0;
   std::lock_guard<std::mutex> lock(g_mutex);auto i=g_glasses.find(static_cast<uint32_t>(id));if(i==g_glasses.end())return 0;
   const auto& g=*i->second;s->initialized=g.initialized;s->frameReady=g.frameReady;s->failed=g.failed;s->frames=g.frames;
-  s->lastError=g.lastError;s->sources=g.sources;s->readySources=g.readySources;s->scenePixels=g.scenePixels;s->surfacePixels=g.surfacePixels;return 1;
+  s->lastError=g.lastError;s->sources=g.sources;s->readySources=g.readySources;s->scenePixels=g.scenePixels;s->surfacePixels=g.surfacePixels;
+  if(s->size==sizeof(*s))s->scenePasses=g.scenePasses;
+  return 1;
 }
 extern "C" __declspec(dllexport) int __cdecl LumeMaterialStatistics(LumeMaterialStatisticsData* s) {
   if(!s||s->size!=sizeof(*s))return 0;

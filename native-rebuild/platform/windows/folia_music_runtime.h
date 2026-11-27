@@ -14,6 +14,9 @@ public:
         music::auth::Json arguments, const music::auth::Cancelled& = {});
     void CancelLogin(music::auth::Provider, std::uint64_t attempt);
     bool Available() const;
+    // False only when neither the runtime's account store nor a legacy native
+    // credential file exists, so a restore has nothing to read. Errors count as saved.
+    bool HasSavedAccounts() const;
     void Prepare(const music::auth::Cancelled& = {},
         const std::function<void(std::string_view)>& phase = {});
     void Shutdown();
