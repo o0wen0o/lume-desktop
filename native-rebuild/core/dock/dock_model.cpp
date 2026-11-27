@@ -467,6 +467,8 @@ std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::v
     };
     std::set<std::string> runningKeys, claimed;
     for (const auto& app : running) runningKeys.insert(pathKey(app.executable));
+    // The fixed Lume icon stands for the open manager (the session gives it the dot).
+    if (lumeVisible && !lumePath.empty()) claimed.insert(pathKey(lumePath));
     for (std::size_t i = 0; i < pinned.size(); ++i) {
         if (static_cast<int>(i) == lumeSlot) addLume();
         const auto target = pathKey(i < targets.size() && !targets[i].empty() ? targets[i] : pinned[i]);
@@ -476,7 +478,6 @@ std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::v
         if (i < targets.size()) items.back().target = targets[i];
     }
     // Match launchers to their UI process for activation and the running dot.
-    // This match does not remove the app from the separate running section.
     for (auto& item : items) {
         if (item.kind != Kind::Pinned || item.running) continue;
         const auto target = pathKey(item.target.empty() ? item.path : item.target);
@@ -496,6 +497,8 @@ std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::v
         for (const auto& app : running) {
             const auto key = pathKey(app.executable);
             if (key.empty() || !shown.insert(key).second) continue;
+            // A pinned icon that claimed this program already shows it with its dot.
+            if (claimed.count(key)) continue;
             if (app.asWindows) continue;  // its window thumbnails stand for it
             extra.push_back({Kind::Running, app.executable, app.name.empty() ? EntryName(app.executable) : app.name, true});
             if (runningPreview) extra.back().window = app.frontWindow;

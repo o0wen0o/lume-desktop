@@ -244,9 +244,15 @@ void RunningAreaScenario() {
           std::count_if(hidden.begin(), hidden.end(), [](const auto& item) { return item.kind == dock::Kind::Lume; }) == 1 &&
           hidden.front().kind == dock::Kind::Launchpad && hidden.back().kind == dock::Kind::SystemTray,
           "fixed applications, fixed Lume, launchpad and control center stay visible");
+    // With fixed Lume visible the open manager has no running entry of its own,
+    // so another running app shows what the switch removes.
+    auto shownPrefs = session.Snapshot();
+    shownPrefs.showRunning = true;
+    const auto shown = dock::DockItemsFor(shownPrefs, prefs.pinned, apps,
+        platform::windows::dock_sources::PathKey, lumePath, true);
     Check(disabled.value("visibleItems", std::size_t{0}) == hidden.size() &&
-          initial.value("visibleItems", std::size_t{0}) > hidden.size(),
-          "real Dock item projection removes the manager running entry immediately");
+          initial.value("visibleItems", std::size_t{0}) >= hidden.size() && shown.size() > hidden.size(),
+          "real Dock item projection removes the running area immediately");
 
     const auto stored = files.values["running-area.json"];
     files.failWrites = true;
