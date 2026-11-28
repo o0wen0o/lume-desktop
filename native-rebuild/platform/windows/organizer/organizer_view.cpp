@@ -56,7 +56,9 @@ void Name(WidgetCanvas& canvas,const std::wstring& text,WidgetRect r,float size,
     canvas.WrappedText(text,r,size,0xffffff,1,weight,align,textHeight>r.height);
 }
 constexpr float HeaderNameHeight=38.f;
-constexpr float GridNameHeight=46.f;
+// Two lines of the 11px grid name, as on the Windows desktop; longer names end
+// in an ellipsis until the item has focus (see drawCell).
+constexpr float GridNameHeight=32.f;
 float GridNameTop(float scale){return 52.5f*scale+5;}
 void Fallback(WidgetCanvas& canvas,WidgetRect r,organizer::ItemKind kind){
     const auto rgb=kind==organizer::ItemKind::Folder?0xe9c366u:0xe6edf9u;
@@ -269,14 +271,23 @@ void DrawOrganizer(WidgetCanvas& canvas,float width,float height,const organizer
             Outline(canvas,{slot.x+2,slot.y+2,slot.width-4,slot.height-4},7,.45f*motion->feedback,1.2f);
         }
     }
+    const auto focused=[&](std::size_t index){return !list&&view.selected&&*view.selected==index;};
     const auto drawCell=[&](std::size_t index,WidgetRect r,float scale,float lift,bool floating,bool showName=true){
         if(index>=collection.items.size())return;
+        const auto& item=collection.items[index];
+        // As on the Windows desktop, the focused item shows its whole name and
+        // may cover the row below; it is drawn after its neighbours for that.
+        const auto name=OrganizerWide(item.name);
+        const WidgetRect nameBox{r.x+3,r.y+GridNameTop(iconScale),r.width-6,
+            std::min(GridNameHeight,r.height-GridNameTop(iconScale))};
+        const float fullName=focused(index)&&!floating&&showName&&!layout.collapsed
+            ?canvas.MeasureWrappedText(name,nameBox.width,11,WidgetTextWeight::Normal,WidgetTextAlign::Center):0.f;
+        const bool expanded=fullName>nameBox.height;
         // Shell extraction belongs to OrganizerIconCache, never this paint path.
         const auto icon=IconBounds(r,layout.collapsed,list,scale,lift,motion&&!floating?&layout.viewport:nullptr,iconScale);
         if(!Intersects(r,layout.viewport)&&(!motion||!Intersects(icon,layout.viewport)))return;
         const bool selected=std::find(view.selection.begin(),view.selection.end(),index)!=view.selection.end();
         const bool hot=hover&&*hover==index,chosen=selected||(view.selected&&*view.selected==index);
-        const auto& item=collection.items[index];
         // As on the Windows desktop: a pale tile under the pointer, a stronger
         // blue one with an edge when selected. A dragged icon carries none.
         // Leave room for the lifted icon and all lines of its label.
@@ -284,23 +295,28 @@ void DrawOrganizer(WidgetCanvas& canvas,float width,float height,const organizer
             WidgetRect tile{r.x+1,r.y+1,r.width-2,r.height-2};
             if(!list&&!layout.collapsed){
                 const float top=r.y+2.34f*iconScale-8;
-                tile={r.x-4,top,r.width+8,r.y+r.height-1-top};
+                const float bottom=expanded?nameBox.y+fullName+3:r.y+r.height-1;
+                tile={r.x-4,top,r.width+8,bottom-top};
                 // A fully visible first row keeps its whole outline: the icon is
                 // held inside the viewport there anyway (IconBounds).
                 const auto v=layout.viewport;
                 if(r.y>=v.y&&tile.y<v.y+1){tile.height-=v.y+1-tile.y;tile.y=v.y+1;}
             }
             const auto rgb=chosen?0x99d1ffu:0xcce8ffu;
+            // An expanded tile covers the icons below; back it so its name stays legible.
+            if(expanded)canvas.Rounded(tile,5,0x1b2a3d,.82f);
             canvas.Rounded(tile,5,rgb,chosen?(hot?.4f:.32f):.18f);
             Outline(canvas,tile,5,chosen?.62f:.35f,1,rgb);
         }
         if(!canvas.ImageBitmap(image?image(item):nullptr,icon))Fallback(canvas,icon,item.kind);
         if(layout.collapsed||!showName)return;
         if(list)
-            Name(canvas,OrganizerWide(item.name),{r.x+21+24*iconScale,r.y+1,r.width-38-24*iconScale,r.height-2},
+            Name(canvas,name,{r.x+21+24*iconScale,r.y+1,r.width-38-24*iconScale,r.height-2},
                 14,WidgetTextAlign::Left,true);
-        else Name(canvas,OrganizerWide(item.name),{r.x+3,r.y+GridNameTop(iconScale),r.width-6,
-                std::min(GridNameHeight,r.height-GridNameTop(iconScale))},11,WidgetTextAlign::Center,false);
+        else if(expanded)
+            canvas.WrappedText(name,{nameBox.x,nameBox.y,nameBox.width,fullName},11,0xffffff,1,
+                WidgetTextWeight::Normal,WidgetTextAlign::Center);
+        else Name(canvas,name,nameBox,11,WidgetTextAlign::Center,false);
     };
     if(motion){
         const auto primary=std::find_if(motion->cells.rbegin(),motion->cells.rend(),[](const auto& cell){return cell.floating;});
@@ -311,11 +327,14 @@ void DrawOrganizer(WidgetCanvas& canvas,float width,float height,const organizer
                 canvas.Rounded(r,2,0x8bc8ff,.13f);
                 Outline(canvas,r,2,.8f,1);
             }
-            for(const auto& cell:motion->cells){
-                if(cell.floating!=floating)continue;
-                const auto r=cell.bounds;
-                const bool companion=floating&&primary!=motion->cells.rend()&&cell.index!=primary->index;
-                drawCell(cell.index,r,cell.scale,cell.lift,floating,!companion);
+            for(const bool last:{false,true}){
+                if(floating&&last)break;
+                for(const auto& cell:motion->cells){
+                    if(cell.floating!=floating||(!floating&&focused(cell.index)!=last))continue;
+                    const auto r=cell.bounds;
+                    const bool companion=floating&&primary!=motion->cells.rend()&&cell.index!=primary->index;
+                    drawCell(cell.index,r,cell.scale,cell.lift,floating,!companion);
+                }
             }
         }
         if(motion->external&&motion->feedback>0){
@@ -325,8 +344,8 @@ void DrawOrganizer(WidgetCanvas& canvas,float width,float height,const organizer
             if(primary!=motion->cells.rend())CountBadge(canvas,
                 IconBounds(primary->bounds,layout.collapsed,list,primary->scale,primary->lift,nullptr,iconScale),motion->count,layout.viewport);
         }
-    }else for(const auto& cell:layout.cells){
-        drawCell(cell.index,cell.bounds,1,0,false);
+    }else for(const bool last:{false,true})for(const auto& cell:layout.cells){
+        if(focused(cell.index)==last)drawCell(cell.index,cell.bounds,1,0,false);
     }
     canvas.PopClip();
 }

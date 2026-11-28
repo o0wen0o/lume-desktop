@@ -1040,9 +1040,10 @@ int main(int argc,char** argv){
         const auto root=session.Handle();
         const auto collection=[&]()->const organizer::Collection& {return *organizer::Find(session.Snapshot(),"default");};
         auto layout=LayoutOrganizer(420,392,collection());
-        Expect(std::abs(layout.cells[0].bounds.width-57.4f)<.01f&&layout.cells[0].bounds.height>=90&&
+        // Icon top 41.75 + two 11px name lines (32) + 3, as on the Windows desktop.
+        Expect(std::abs(layout.cells[0].bounds.width-57.4f)<.01f&&std::abs(layout.cells[0].bounds.height-76.75f)<.01f&&
                layout.viewport.y==65&&layout.cells[0].bounds.y==67,
-            "70 percent icons keep their width and header spacing with room for multiline names");
+            "70 percent icons keep their width and header spacing with room for two-line names");
         Click(root,layout.cells[0].bounds);
         Expect(opened.empty(),"single click selects without opening the target");
         SendMessageW(root,WM_KEYDOWN,VK_RETURN,0);

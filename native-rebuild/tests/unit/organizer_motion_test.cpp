@@ -164,6 +164,17 @@ void WrappedNames(){
     Check(HitOrganizer(420,392,collection,first.x+first.width/2,first.y+first.height-4).index==0&&
         HitOrganizer(420,392,collection,first.x+first.width/2,first.y+first.height-4).kind==OrganizerHit::Kind::Item,
         "the wrapped label is part of the item hit target");
+    // As on the Windows desktop: two name lines per cell, the whole name only
+    // for the focused item, drawn over the row below.
+    Check(std::abs(first.height-(57.5f+32+3))<.01f,"grid cells reserve two name lines");
+    const WidgetRect below{first.x,first.y+first.height,first.width,30};
+    collection.items.front().name="LiquidDesktop Settings and Preferences Manager";
+    const auto trimmed=Paint(collection,{},nullptr);
+    Check(Difference(after,trimmed,below,96)==0,"an unfocused long name stays within its two lines");
+    OrganizerViewState view;view.selected=0;
+    const auto focusedShort=[&]{auto c=collection;c.items.front().name="LiquidDesktop Settings";return Paint(c,view,nullptr);}();
+    Check(Difference(focusedShort,Paint(collection,view,nullptr),below,96)>20,
+        "the focused item shows its whole name over the row below");
 }
 void CollapsedHeader(){
     auto collection=Collection();collection.mode=lume::organizer::Mode::Collapsed;
