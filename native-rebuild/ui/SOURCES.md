@@ -34,7 +34,7 @@
 |`panel/ModDetailsFrame.tsx` / `modDetailsFrameModel.ts`|设置页无边框/无圆角；横padding `clamp(24px,4vw,72px)`；顶部 `clamp(50px,5.2vh,64px) - 8px`。|
 |`src/vscode-windhawk-ui/apps/vscode-windhawk-ui/src/app/components/NavigationBackButton.ts`|48×48px返回按钮，背景黑.2，`blur(12px)`，无边框，白.6图标。|
 |`panel/wallpaper/wallpaperGlassMaterial.ts`|详情底部胶囊：背景 `rgba(20,24,30,.44)`，边框白.22，`blur(18px) saturate(1.25)`；原阴影。|
-|`panel/WindowTitleBar.tsx` → `third_party/folia-major/upstream/shared/lume-titlebar/titlebar.ts`|标题栏高35px，窗口按钮宽46px；原登录/设置/音乐SVG和Segoe窗口字形；透明背景、原hover色；全屏隐藏按钮，顶栏悬停恢复。|
+|`panel/WindowTitleBar.tsx` → `third_party/folia-major/upstream/shared/lume-titlebar/titlebar.ts`|标题栏高35px，窗口按钮宽46px；原登录/设置SVG和Segoe窗口字形；透明背景、原hover色；全屏隐藏按钮，顶栏悬停恢复。|
 |`panel/AppHeader.tsx`|已阅读。`location.pathname === '/'` 时返回null。首页截图显示的是上述WindowTitleBar，不应再插入80px Logo导航。|
 
 `reference.css`、`titlebar.css`、`icons.js` 来自原文件提取；`app.css` 中动态styled属性改成class/CSS变量，未引入新的布局系统。窗口默认尺寸、1536×864参考画布缩放与全屏切换由宿主管理；34 CSS px 圆角由页面根节点单次裁剪保留合成透明度，UI不额外整体scale。
@@ -53,23 +53,15 @@
 
 ## 首批范围与后续接入
 
-下面首批页面说明中的“暂未接入”属于历史阶段。天气、黄历、性能、图标收纳、任务栏、桌面图标和最小化动画现已有独立原生会话与管理页接线，不再使用占位开关；实际验证及剩余项原记录在七项计划 `docs/superpowers/plans/2026-09-26-seven-features.md`（已于提交 `4b2342e` 删除，当前状态见 `docs/current/README.md`）。音乐模块现已完成独立播放宿主、Shell 会话、页面协议、高保真音乐页、本地导入、缓存边界和 provider 接口；在线目录、真实歌词、频谱和 3D 仍未接入。Inside Dream 音频频谱仍未接入；壁纸目录、封面、下载、应用和预览已在当前实现中接通。
+下面首批页面说明中的“暂未接入”属于历史阶段。天气、黄历、性能、图标收纳、任务栏、桌面图标和最小化动画现已有独立原生会话与管理页接线，不再使用占位开关；实际验证及剩余项原记录在七项计划 `docs/superpowers/plans/2026-09-26-seven-features.md`（已于提交 `4b2342e` 删除，当前状态见 `docs/current/README.md`）。内置音乐播放器已于 2026-11-29 移除。Inside Dream 音频频谱仍未接入；壁纸目录、封面、下载、应用和预览已在当前实现中接通。
 
 已实现：首页10张轮播和详情入口；四项导航；本地搜索；美化四卡；组件七卡；时间与日历设置/详情/恢复默认页面；原生窗口动作；宿主回执控制保存状态；系统/页面隐藏时停止时钟和轮播计时器。
 
-时间组件已接入真实原生桌面窗口、三样式独立外观、旧版右键菜单、颜色/坐标编辑器、拖动锁定与托盘生命周期。Inside Dream 独立音频频谱尚未接入。日历通过独立 CalendarSession 连接原生窗口、RGBA颜色编辑器及version 1偏好存储；时钟schema 3文件不包含日历。DesktopApplication组装时钟、日历、Todo会话与独立提醒、路由命令及统一保活，共用一个托盘；主界面关闭时释放 WebView2，启用的原生组件或待提醒任务可继续保活。日历农历与本地日程已接通，新建、清单、原生编辑、颜色备注、日期时间及提醒字段可用；2026-09-26已接入本地提醒以及日历、编辑器、月份/日期/提醒下拉的共享真实材质。弹层等待首帧，失败或3秒后使用可编辑降级；到点通知窗仍纯色。账号与云同步已取消，新本地操作不追加同步队列，旧数据文件自动导入尚未实现。其余模块与组件保留原卡片、说明和入口，开关禁用，点击进入“暂未接入”。登录、应用设置和音乐本地播放已接通；音乐在线目录、真实歌词、频谱和3D仍未接入。
+时间组件已接入真实原生桌面窗口、三样式独立外观、旧版右键菜单、颜色/坐标编辑器、拖动锁定与托盘生命周期。Inside Dream 独立音频频谱尚未接入。日历通过独立 CalendarSession 连接原生窗口、RGBA颜色编辑器及version 1偏好存储；时钟schema 3文件不包含日历。DesktopApplication组装时钟、日历、Todo会话与独立提醒、路由命令及统一保活，共用一个托盘；主界面关闭时释放 WebView2，启用的原生组件或待提醒任务可继续保活。日历农历与本地日程已接通，新建、清单、原生编辑、颜色备注、日期时间及提醒字段可用；2026-09-26已接入本地提醒以及日历、编辑器、月份/日期/提醒下拉的共享真实材质。弹层等待首帧，失败或3秒后使用可编辑降级；到点通知窗仍纯色。账号与云同步已取消，新本地操作不追加同步队列，旧数据文件自动导入尚未实现。其余模块与组件保留原卡片、说明和入口，开关禁用，点击进入“暂未接入”。登录和应用设置已接通。2026-11-29 移除内置音乐播放器（音乐页、桌面音乐组件、在线音乐与歌词）；灵动岛音乐卡片与 Dock 封面只读取 Windows 系统媒体会话。
 
 官方壁纸页读取原生官方目录，恢复原网格及标题/元信息位置；首页按原版顺序显示官方记录，封面进入详情后沿用同一条官方记录的正常下载入口。我的壁纸读取本地库，官方下载完成后可进入详情并应用。图片优先使用官方高分辨率封面，公共静态域名失败时回退到受信任的 COS 源站；列表不创建视频解码器，详情预览按需租用并在隐藏时释放。旧版缓存缺少封面扩展字段时只显示实际目录记录，不伪造内置预览。
 
 Ant Design不随程序分发；开关用同尺寸CSS实现，时间样式使用共用自绘下拉，保留深色弹层与选中标记。`settings-frame.js` 提供返回/标题/说明/标签/内容框架及选择器，组件只提供内容和动作；不承担服务或持久化。原生菜单/编辑器独立为 `platform/windows/widget_ui`，不依赖时钟核心。未接入开关仍禁用。图标使用原标题栏SVG/Segoe字形与内联返回SVG。
-
-## 音乐页面来源与边界
-
-音乐页面只提取历史源码中的布局、材质、图标和交互时序，运行时不加载旧版 Electron、Node、React 或在线服务。页面文件为 `music.html`、`music.js`、`music.css` 和 `music-drop.js`；页面通过 `bridge.js` 的音乐动作白名单与原生 Shell 通信。
-
-原生侧按职责拆分为 `MusicModel`、`MusicSession`、`MusicHostRuntime`、`MusicHostClient`、`WindowsAudioEngine` 和 `MusicLocalFiles`。本地导入使用 WebView2 `AdditionalObjects`，不接受页面直接提交的任意路径；歌词最多 2000 行，单次拖入最多 32 个音频文件。
-
-未登录状态仍显示本地导入和拖放入口；在线推荐、账户同步、真实歌词、频谱和 3D 仍属于后续范围。完整测试和资源测量口径见 `docs/verification/2026-10-01-music-rebuild.md`。
 
 ## 边界协议
 

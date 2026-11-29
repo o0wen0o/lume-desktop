@@ -59,17 +59,6 @@ add_library(lume-core STATIC
   core/clock/clock_controller.cpp
   core/ui/clock_page_state.cpp
   core/ui/calendar_page_state.cpp
-  core/music/music_model.cpp
-  core/music/music_library.cpp
-  core/music/melody_analysis.cpp
-  core/music/music_lyrics.cpp
-  core/music/music_online_lyrics.cpp
-  core/music/music_background.cpp
-  core/music/music_background_store.cpp
-  core/music/music_host_protocol.cpp
-  core/ui/music_page_protocol.cpp
-  core/ui/music_library_protocol.cpp
-  core/ui/music_background_protocol.cpp
 )
 target_include_directories(lume-core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(lume-core PUBLIC cxx_std_17)

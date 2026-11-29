@@ -13,7 +13,7 @@ foreach($relative in Get-Content -LiteralPath (Join-Path $release 'ui\payload-ma
         Copy-Item -LiteralPath (Join-Path $release ('ui/'+$relative)) -Destination $destination
     }
 }
-foreach($relative in @('localization.js','music-collections.js','music-visualizers/reference/preference-protocol.js')){
+foreach($relative in @('localization.js','catalog.js','vendor/notes-editor/editor.mjs')){
     $target=Join-Path $output ('ui/'+$relative)
     [IO.File]::WriteAllBytes($target,[byte[]]::new((Get-Item -LiteralPath $target).Length))
 }

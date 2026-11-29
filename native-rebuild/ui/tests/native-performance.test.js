@@ -17,7 +17,7 @@ const resourceMessage=(fields={})=>({
   version:1,type:'resource-snapshot',schemaVersion:1,
   sampledAt:{low:1,high:2},
   shell:resourceGroup(),webview:resourceGroup({processCount:3}),
-  music:resourceGroup({processCount:1}),gpu:resourceGroup({processCount:1,gpuDedicatedBytes:2*1024*1024}),
+  gpu:resourceGroup({processCount:1,gpuDedicatedBytes:2*1024*1024}),
   wallpaper:resourceGroup({processCount:1,workingSetBytes:64*1024*1024}),
   nonWallpaper:resourceGroup({workingSetBytes:128*1024*1024,privateBytes:96*1024*1024,processCount:5}),
   processes:[],

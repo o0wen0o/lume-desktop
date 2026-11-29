@@ -217,14 +217,6 @@ test("selection and leaving detail clear engagement without losing its revision 
   assert.equal(state.wallpaperEngagement.revision,9);
 });
 
-test("music clears detail engagement without changing idempotent music reentry", () => {
-  let state=engaged({...ready(),view:"wallpaperDetail"},{revision:8,liked:true});
-  state=reduce(state,{type:"navigate",view:"music"});
-  assert.equal(state.wallpaperEngagement.liked,false);
-  assert.equal(state.wallpaperEngagement.revision,8);
-  assert.equal(reduce(state,{type:"navigate",view:"music"}),state);
-});
-
 test("account changes immediately clear account likes but repeated or stale accounts do not", () => {
   let state=reduce(ready(),{type:"host",message:account()});
   state=engaged(state,{revision:3,likes:12,liked:true});
@@ -1149,17 +1141,11 @@ test("image detail acquires the full media source and hiding releases the image 
 test("wallpaper CSP permits only trusted local media mappings and the official CDN", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   const images=html.match(/img-src ([^;]+);/)[1].split(/\s+/);
-  assert.deepEqual(images,["'self'","data:","https://lume-music.local",
+  assert.deepEqual(images,["'self'","data:",
     "https://lume-wallpaper.local","https://static.lumedesktop.com",
     "https://lume-12345-1444884137.cos.ap-nanjing.myqcloud.com",
-    "https://p1.music.126.net","https://p2.music.126.net","https://p3.music.126.net","https://p4.music.126.net",
-    "https://y.gtimg.cn","https://y.qq.com","https://qpic.y.qq.com","https://music-file.y.qq.com",
-    "https://q1.qlogo.cn","https://q2.qlogo.cn","https://thirdqq.qlogo.cn",
-    "https://imge.kugou.com","https://imgessl.kugou.com","https://img.kgimg.com",
-    "https://p3.douyinpic.com","https://p6.douyinpic.com","https://p9.douyinpic.com","https://p11.douyinpic.com","https://p26.douyinpic.com",
-    "https://p1-douyin.byteimg.com","https://p3-douyin.byteimg.com","https://p6-douyin.byteimg.com","https://p9-douyin.byteimg.com",
     "http://127.0.0.1:*"]);
-  assert.match(html,/media-src https:\/\/lume-music\.local https:\/\/lume-wallpaper\.local https:\/\/static\.lumedesktop\.com https:\/\/lume-12345-1444884137\.cos\.ap-nanjing\.myqcloud\.com http:\/\/127\.0\.0\.1:\*;/);
-  assert.match(html,/connect-src 'self' https:\/\/lume-music\.local https:\/\/lume-fonts\.local http:\/\/127\.0\.0\.1:\*;/);
+  assert.match(html,/media-src https:\/\/lume-wallpaper\.local https:\/\/static\.lumedesktop\.com https:\/\/lume-12345-1444884137\.cos\.ap-nanjing\.myqcloud\.com http:\/\/127\.0\.0\.1:\*;/);
+  assert.match(html,/connect-src 'self' http:\/\/127\.0\.0\.1:\*;/);
   assert.doesNotMatch(html,/media-src\s+\*|img-src[^;]*https:;/);
 });

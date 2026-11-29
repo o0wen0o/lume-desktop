@@ -122,11 +122,6 @@ int main() try {
     options.updateNotification.statePath = (root / L"update-notification.json").u8string();
     options.accountOptions.storageDirectory = (root / L"account").u8string();
     options.wallpaperOptions.root = (root / L"wallpapers").u8string();
-    options.musicPreferencesPath = (root / L"music.json").u8string();
-    options.musicBackground.root = (root / L"music-background").u8string();
-    options.musicAccounts.root = root / L"music-accounts";
-    options.musicFonts.root = root / L"music-fonts";
-    options.musicDesktop.path = (root / L"music-desktop.json").u8string();
     options.notesPath = (root / L"notes.json").u8string();
     options.notesWidgetPath = (root / L"notes-widget.json").u8string();
     const auto islandPath = options.dynamicIslandPreferencesPath;

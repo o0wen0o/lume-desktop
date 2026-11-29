@@ -28,7 +28,7 @@ SVG 路径即使来自 JS 包，仍属于图标数据，不能因此改记为仅
 
 ### 使用清单
 
-已逐一核对下面 10 个图标，当前路径和 viewBox 尺寸与历史 7.1.0 包一致。
+已逐一核对下面 9 个图标，当前路径和 viewBox 尺寸与历史 7.1.0 包一致。
 只调整了显示尺寸、CSS 颜色、`currentColor` 填充和无障碍 SVG 包装，
 没有重绘图标，也没有复制 Font Awesome React 组件或运行时。
 
@@ -43,7 +43,6 @@ SVG 路径即使来自 JS 包，仍属于图标数据，不能因此改记为仅
 | `faRightFromBracket` | `right-from-bracket` | 账号：退出登录 | 512×512 |
 | `faCircleUser` | `circle-user` | 用户设置中的未登录账号图标，复用 `icons.js` | 512×512 |
 | `faGear` | `gear` | 标题栏：设置，复用 `icons.js` | 512×512 |
-| `faMusic` | `music` | 标题栏：音乐，复用 `icons.js` | 512×512 |
 
 原版实际入口：
 

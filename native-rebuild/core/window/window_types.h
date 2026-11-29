@@ -10,7 +10,6 @@ enum class WindowRole {
     Main,
     Settings,
     Widget,
-    Music,
     Wallpaper,
 };
 

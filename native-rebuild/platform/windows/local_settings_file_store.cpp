@@ -156,12 +156,8 @@ std::string GetDesktopIconsPreferencesPath() { return PreferencesPath(L"desktop-
 std::string GetTaskbarPreferencesPath() { return PreferencesPath(L"taskbar-state.json"); }
 std::string GetTaskbarCompanionPreferencesPath() { return PreferencesPath(L"taskbar-companion.json"); }
 std::string GetMinimizePreferencesPath() { return PreferencesPath(L"minimize-animation-preferences.json"); }
-std::string GetMusicPreferencesPath() { return PreferencesPath(L"music-preferences.json"); }
-std::string GetMusicBackgroundRootPath() { return PathUnderLume(L"MusicBackground", true); }
-std::string GetMusicBackgroundPreferencesPath() {
-    const auto root = GetMusicBackgroundRootPath();
-    return root.empty() ? std::string{} : (std::filesystem::u8path(root) / "music-background.json").u8string();
-}
+std::string GetNotesPath() { return PreferencesPath(L"notes.json"); }
+std::string GetNotesWidgetPath() { return PreferencesPath(L"notes-widget.json"); }
 namespace {
 std::string Utf8Path(const std::filesystem::path& path) {
     const auto wide = path.wstring();

@@ -751,90 +751,13 @@ struct IslandWindow::Impl {
                             barWidth / 2, accent, alpha * (media.playing ? 1.f : .45f));
         }
     }
-    // ---- lyrics ----
-    // The island picks the line from the playback position, carried forward
-    // from the last snapshot while playing, so lines change on time between
-    // the (up to one second apart) snapshots. A change rolls the lines up: the
-    // old one slides out above as the new one rises from below. A line wider
-    // than its space moves sideways with the singing, so its end shows by the
-    // time it is sung. Repainted by the bars timer, every frame while rolling.
     ULONGLONG mediaAt = 0;  // when view.media arrived
-    static constexpr float RollMilliseconds = 420;
-    int lyricIndex = -1, lyricFrom = -1;
-    const void* lyricSet = nullptr;
-    ULONGLONG lyricChanged = 0;
-    bool fastBars = false;
     double Position() const {
         const auto& media = view.media;
         double position = media.position;
         if (media.playing && (media.positionKnown || (media.app.empty() && media.duration > 0)))
             position += static_cast<double>(GetTickCount64() - mediaAt) / 1000;
         return media.duration > 0 ? std::min(position, media.duration) : position;
-    }
-    // The line containing position; -1 before the first line and in gaps
-    // more than three seconds past a line end.
-    int CueAt(double position) const {
-        const auto& cues = *view.media.lyrics;
-        int index = -1;
-        for (int i = 0; i < static_cast<int>(cues.size()); ++i) { if (cues[i].start > position + .05) break; index = i; }
-        if (index < 0 || cues[index].text.empty() || position > cues[index].end + 3) return -1;
-        return index;
-    }
-    void TrackLyric() {
-        const void* set = view.media.lyrics.get();
-        const int index = set ? CueAt(Position()) : -1;
-        if (set != lyricSet) { lyricSet = set; lyricIndex = index; lyricFrom = -1; lyricChanged = 0; return; }
-        if (index != lyricIndex) { lyricFrom = lyricIndex; lyricIndex = index; lyricChanged = GetTickCount64(); }
-    }
-    bool Rolling() const { return lyricChanged && GetTickCount64() - lyricChanged < static_cast<ULONGLONG>(RollMilliseconds); }
-    float Roll() const {
-        if (!Rolling()) return 1;
-        const float t = std::clamp(static_cast<float>(GetTickCount64() - lyricChanged) / RollMilliseconds, 0.f, 1.f);
-        return 1 - (1 - t) * (1 - t) * (1 - t);  // ease out
-    }
-    bool ShowLyric() {
-        if (!view.media.playing || !view.media.lyrics) return false;
-        TrackLyric();
-        return lyricIndex >= 0 || (Rolling() && lyricFrom >= 0);
-    }
-    // One cue in a row: moved sideways by singing progress when too wide.
-    void CueLine(int index, WidgetRect area, float size, std::uint32_t rgb, float alpha, bool current) {
-        if (index < 0 || alpha <= .01f) return;
-        const auto& cues = *view.media.lyrics;
-        if (index >= static_cast<int>(cues.size())) return;
-        const auto& cue = cues[index];
-        const float textWidth = canvas->MeasureText(cue.text, size, WidgetTextWeight::Medium);
-        if (textWidth <= area.width) {
-            canvas->Text(cue.text, area, size, rgb, alpha, WidgetTextWeight::Medium);
-            return;
-        }
-        float offset = 0;
-        if (current) {
-            const double length = std::max(1.0, cue.end - cue.start);
-            const double progress = std::clamp((Position() - cue.start - .4) / (length * .85), 0.0, 1.0);
-            offset = static_cast<float>(progress) * (textWidth - area.width + 12);
-        }
-        canvas->ScrollText(cue.text, area, size, offset, rgb, alpha);
-    }
-    // The current line in area, rolling up from the previous one. With next,
-    // the following line shows dimmer in the row below and rolls up with it.
-    void Lyric(WidgetRect area, float size, std::uint32_t rgb, float alpha, const WidgetRect* next = nullptr) {
-        const float roll = Roll(), rise = area.height + 4;
-        const float bottom = next ? next->y + next->height : area.y + area.height;
-        if (canvas->PushClip({area.x, area.y - 2, area.width, bottom - area.y + 4})) {
-            if (roll < 1) CueLine(lyricFrom, {area.x, area.y - rise * roll, area.width, area.height}, size, rgb, alpha * (1 - roll), false);
-            const float from = next ? next->y - area.y : rise;
-            CueLine(lyricIndex, {area.x, area.y + from * (1 - roll), area.width, area.height}, size, rgb,
-                    alpha * (next ? .45f + .55f * roll : roll), true);
-            if (next && lyricIndex >= 0)
-                CueLine(lyricIndex + 1, {next->x, next->y + (next->height + 4) * (1 - roll), next->width, next->height}, size * .92f,
-                        rgb, alpha * .42f * roll, false);
-            canvas->PopClip();
-        }
-        // Smooth rolling: repaint every frame while lines move.
-        if (!hwnd) return;
-        if (Rolling() && !fastBars) { fastBars = true; SetTimer(hwnd, BarsTimer, 16, nullptr); }
-        else if (!Rolling() && fastBars) { fastBars = false; Pulse(); }
     }
     void Compact(float w, float h, float alpha) {
         if(alpha<=.01f)return;
@@ -868,8 +791,7 @@ struct IslandWindow::Impl {
         }
         if(attached<.99f)Bars(barsLeft,h-pad,art*.82f,4,3,2.5f,alpha*(1-attached));
         const float left = pad + art + 10 + inset, right = w - inset - pad - barsWidth - 12;
-        if (ShowLyric()) Lyric({left, (h - 18) / 2, right - left, 18}, 12, 0xffffff, .92f * alpha);
-        else canvas->Text(FitWeightedText(*canvas, view.media.title, right - left, 12, WidgetTextWeight::Medium), {left, (h - 18) / 2, right - left, 18},
+        canvas->Text(FitWeightedText(*canvas, view.media.title, right - left, 12, WidgetTextWeight::Medium), {left, (h - 18) / 2, right - left, 18},
                      12, 0xffffff, .86f * alpha, WidgetTextWeight::Medium);
     }
     void Control(int id, float cx, float cy, float alpha) {
@@ -895,7 +817,7 @@ struct IslandWindow::Impl {
         if (!HasMedia()) {
             canvas->Text(view.english ? L"Nothing playing" : L"暂无播放内容", {18, 54, w - 36, 24}, 16,
                          0xffffff, .88f * alpha, WidgetTextWeight::Semibold, WidgetTextAlign::Center);
-            canvas->Text(view.english ? L"Play music to see controls and lyrics" : L"播放音乐后显示控制与歌词", {18, 84, w - 36, 20}, 12,
+            canvas->Text(view.english ? L"Play music to see controls" : L"播放音乐后显示控制", {18, 84, w - 36, 20}, 12,
                          0xa1a1a6, alpha, WidgetTextWeight::Normal, WidgetTextAlign::Center);
             return;
         }
@@ -904,9 +826,7 @@ struct IslandWindow::Impl {
         const float textWidth = w - 88 - 52;
         canvas->Text(FitWeightedText(*canvas, media.title, textWidth, 15, WidgetTextWeight::Semibold), {88, 22, textWidth, 22}, 15,
                      0xffffff, alpha, WidgetTextWeight::Semibold);
-        const WidgetRect below{88, 66, textWidth, 18};
-        if (ShowLyric()) Lyric({88, 46, textWidth, 20}, 12.5f, 0xe5e5ea, alpha, &below);
-        else canvas->Text(FitWeightedText(*canvas, media.artist, textWidth, 12.5f, WidgetTextWeight::Normal), {88, 46, textWidth, 20}, 12.5f,
+        canvas->Text(FitWeightedText(*canvas, media.artist, textWidth, 12.5f, WidgetTextWeight::Normal), {88, 46, textWidth, 20}, 12.5f,
                      0xa1a1a6, alpha);
         Bars(w - 18 - 5 * 3 - 4 * 2.5f, 58, 26, 5, 3, 2.5f, alpha);
         const auto elapsed = Duration(static_cast<unsigned>(std::max(0.0, media.position)));
@@ -1246,8 +1166,7 @@ struct IslandWindow::Impl {
                     FadeImage(cover,{x,y+4,52,52},11,alpha);
                     c.Text(FitWeightedText(c,view.media.title,cardWidth-64,13,WidgetTextWeight::Semibold),{x+64,y+11,cardWidth-64,20},13,
                         0xffffff,alpha,WidgetTextWeight::Semibold);
-                    if(ShowLyric())Lyric({x+64,y+33,cardWidth-64,18},11,0xe5e5ea,alpha);
-                    else text(view.media.artist,{x+64,y+33,cardWidth-64,18},11,0xffffff,.58f);
+                    text(view.media.artist,{x+64,y+33,cardWidth-64,18},11,0xffffff,.58f);
                     const float progress=view.media.duration>0?static_cast<float>(std::clamp(Position()/view.media.duration,0.,1.)):0;
                     const float barX=x+38,barWidth=cardWidth-76;
                     c.Rounded({barX,y+85,barWidth,3},1.5f,0xffffff,.16f*alpha);
@@ -1719,7 +1638,7 @@ struct IslandWindow::Impl {
             return FinishShape();
         }
         if (notice && !expanded) { NoticeView(w, h, std::clamp((h - CompactHeight) / (NoticeHeight - CompactHeight), 0.f, 1.f)); return FinishShape(); }
-        // A tucked island exposes only its empty edge, never artwork or lyrics.
+        // A tucked island exposes only its empty edge, never artwork.
         const float revealed=1-std::clamp(tuck.x*1.4f,0.f,1.f);
         Compact(w, h, std::clamp(1 - e * 3, 0.f, 1.f)*revealed);
         const float openingReveal=std::clamp((e-.55f)/.45f,0.f,1.f);

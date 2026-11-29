@@ -120,6 +120,8 @@ InstallShutdownResult StopInstalledLume(const fs::path& directory, InstallShutdo
     while (root.has_relative_path() && !root.has_filename()) root = root.parent_path();
     if (root.empty() || root == root.root_path()) return InstallShutdownResult::InvalidDirectory;
     std::vector<Target> targets;
+    // LumeMusicHost.exe is no longer built, but an upgrade can find an older
+    // install's copy still running; stop it so its file can be removed.
     for (const auto* relative : {L"LumeShell.exe", L"LumeLauncher.exe", L"LumeMusicHost.exe",
         L"LumeIconHost.exe", L"LumeMinimizeHost32.exe", L"LumeMinimizeHost64.exe",
         L"wallpaper-runtime\\mpv.exe"}) {

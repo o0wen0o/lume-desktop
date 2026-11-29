@@ -1,7 +1,7 @@
 // Native controls retain their value/change contract; only the chooser is shared.
-// Existing music/wallpaper proxies and settings-frame comboboxes own their UI.
+// Existing wallpaper proxies and settings-frame comboboxes own their UI.
 const selector='select,input[type="time"]';
-const excluded='.MusicModeProxy,.wallpaper-select-native,[aria-hidden="true"]';
+const excluded='.wallpaper-select-native,[aria-hidden="true"]';
 const two=value=>String(value).padStart(2,'0');
 let nextId=0;
 

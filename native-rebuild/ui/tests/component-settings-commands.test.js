@@ -93,7 +93,7 @@ test('component buttons toggle the current confirmed property and preserve speci
   for(const key of ['reset','resetAppearance','expand','collapse','focus','stopFocus']) {
     f.controller.action(`dynamicIsland-${key}`);assert.deepEqual(f.commands.at(-1),['dynamicIsland',key]);
   }
-  for(const action of [undefined,'music-toggle','notes-toggle','back','clear','wallpaper-apply'])assert.equal(f.controller.action(action),false);
+  for(const action of [undefined,'notes-toggle','back','clear','wallpaper-apply'])assert.equal(f.controller.action(action),false);
 });
 
 test('number submissions honor bounds, restore invalid values and keep busy duration fields unchanged',()=>{

@@ -3,10 +3,6 @@ native-rebuild/build/
 native-rebuild/out/
 native-rebuild/.vs/
 native-rebuild/.cache/
-native-rebuild/music-runtime/node_modules/
-native-rebuild/music-runtime/dist/
-native-rebuild/music-runtime/runtime/
-native-rebuild/music-runtime/vendor/folia/build/
 LumeSetup-*.exe
 *.user
 *.suo

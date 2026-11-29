@@ -1,5 +1,5 @@
 /* Lume shared controls: the one switch, slider, button, icon button, menu and
-   dialog panel every non-music page uses. Load it right after tokens.css,
+   dialog panel every page uses. Load it right after tokens.css,
    before feature stylesheets, so a feature can still adjust a control for its
    context (card artwork) or position a popup.
 

@@ -1,4 +1,4 @@
-import { GEAR_ICON_PATH, MUSIC_ICON_PATH, WALLPAPER_ICON_PATH } from "./icons.js";
+import { GEAR_ICON_PATH } from "./icons.js";
 import {isAccountSnapshot,safeAvatarUrl,accountErrorMessage,VIP_BADGE_URL,LUME_LOGO} from './account.js';
 import {syncSettingsControlBusy} from './settings-frame.js';
 const icon = (path) =>
@@ -6,16 +6,16 @@ const icon = (path) =>
 const labels={
   'zh-CN':{login:'登录',loginTitle:'登录 Lume',menu:'打开账户菜单',account:'Lume 账户菜单',user:'用户设置',logout:'退出登录',
     restoring:'正在恢复...',authorizing:'登录中...',cancel:'取消登录',working:'正在处理...',fallback:'Lume 用户',
-    settings:'设置',music:'音乐',wallpaper:'壁纸',minimize:'最小化',maximize:'全屏',restore:'还原',close:'关闭',vip:'VIP 会员'},
+    settings:'设置',minimize:'最小化',maximize:'全屏',restore:'还原',close:'关闭',vip:'VIP 会员'},
   en:{login:'Sign in',loginTitle:'Sign in to Lume',menu:'Open account menu',account:'Lume account menu',user:'User settings',logout:'Sign out',
     restoring:'Restoring...',authorizing:'Signing in...',cancel:'Cancel sign-in',working:'Working...',fallback:'Lume user',
-    settings:'Settings',music:'Music',wallpaper:'Wallpaper',minimize:'Minimize',maximize:'Fullscreen',restore:'Restore',close:'Close',vip:'VIP member'},
+    settings:'Settings',minimize:'Minimize',maximize:'Fullscreen',restore:'Restore',close:'Close',vip:'VIP member'},
 };
 
 /**
- * update(fullscreen) 保持旧接口；setSurface('music'|'panel') 更新共享入口。
+ * update(fullscreen) 保持旧接口。
  * updateAccount(snapshot) 只接受公开确认快照；setLanguage('zh-CN'|'en')。
- * onSettings(section) 负责主页面导航；onMusic() 负责打开音乐页；onLogin/onLogout 若提供则替代默认 bridge.account 调用，
+ * onSettings(section) 负责主页面导航；onLogin/onLogout 若提供则替代默认 bridge.account 调用，
  * 应同步返回 true/false（可直接传账号控制器 login/logout），不得重复发送。取消始终经 bridge。
  * setAccountBusy(boolean) 接收组合层传入的账号忙碌状态，不读取其他组件的 DOM。
  * 不主动订阅快照；dispose() 幂等释放文档/窗口事件及 DOM。
@@ -30,8 +30,7 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
     <div class="lume-titlebar__account-menu lume-menu" data-lume-account-menu role="menu" hidden><div class="lume-titlebar__account-name" data-lume-account-name></div>
     <button type="button" class="lume-menu__item" role="menuitem" data-account-menu-action="settings" tabindex="-1"></button>
     <button type="button" class="lume-menu__item" role="menuitem" data-account-menu-action="logout" tabindex="-1"></button></div></div>
-    <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-settings>${icon(GEAR_ICON_PATH)}</button>
-    <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-music>${icon(MUSIC_ICON_PATH)}</button>${[
+    <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-settings>${icon(GEAR_ICON_PATH)}</button>${[
     ["minimize", "最小化", "\uE921"],
     ["maximize", "全屏", "\uE922"],
     ["close", "关闭", "\uE8BB"],
@@ -44,18 +43,18 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
   const root=host.firstElementChild,$=selector=>root.querySelector(selector);
   const login=$('.lume-titlebar__login'),menu=$('[data-lume-account-menu]'),account=$('.lume-titlebar__account');
   const menuItems=[...menu.querySelectorAll('[role="menuitem"]')],avatar=$('.lume-titlebar__avatar');
-  let fullscreen=false,immersive=false,hovered=false,menuOpen=false,disposed=false,language='zh-CN',surface='panel',pending=null,localError='',failedAvatar='';
+  let fullscreen=false,hovered=false,menuOpen=false,disposed=false,language='zh-CN',pending=null,localError='',failedAvatar='';
   let accountBusy=false;
   let state={revision:-1,status:'signed-out',busy:false,error:'',profile:null};
   const listeners=[];
   const listen=(target,type,fn)=>{target.addEventListener(type,fn);listeners.push(()=>target.removeEventListener(type,fn));};
   const visible = () => {
     if(disposed)return;
-    // Fullscreen and music immersive mode tuck the bar away until the pointer reaches it.
+    // Fullscreen tucks the bar away until the pointer reaches it.
     // Focus keeps it up only when it came from the keyboard: a clicked button keeps
     // focus after the click (the maximize button does, as the window goes fullscreen).
     let keyboard=false;try{keyboard=!!root.querySelector(':focus-visible');}catch{keyboard=root.contains(doc.activeElement);}
-    const show = (!fullscreen && !immersive) || hovered || menuOpen || keyboard;
+    const show = !fullscreen || hovered || menuOpen || keyboard;
     root.dataset.visible = String(show);
     root.querySelectorAll('.lume-titlebar__button').forEach(b=>{b.tabIndex=show?0:-1;});
     menuItems.forEach(b=>{b.tabIndex=-1;});
@@ -100,9 +99,6 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
       ['[data-window="minimize"]','minimize'],['[data-window="maximize"]',fullscreen?'restore':'maximize'],['[data-window="close"]','close']]) {
       $(selector).title=t[key];$(selector).setAttribute('aria-label',t[key]);
     }
-    const launcher=$('[data-titlebar-music]'),launcherLabel=surface==='music'?t.wallpaper:t.music;
-    launcher.innerHTML=icon(surface==='music'?WALLPAPER_ICON_PATH:MUSIC_ICON_PATH);
-    launcher.title=launcherLabel;launcher.setAttribute('aria-label',launcherLabel);
     $('[data-window="maximize"] span').textContent=fullscreen?'\uE923':'\uE922';
     if(!p)closeMenu(menu.contains(doc.activeElement));
     visible();
@@ -144,8 +140,7 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
       else request('logout');
     } else if(button.hasAttribute('data-titlebar-settings')) {
       closeMenu();if(callbacks.onSettings)callbacks.onSettings('general');else unavailable(labels[language].settings);
-    } else if(button.hasAttribute('data-titlebar-music')) { closeMenu(); if(callbacks.onMusic) callbacks.onMusic(); else unavailable(labels[language].music); }
-    else if(button.dataset.window) {closeMenu();bridge?.send?.("window", button.dataset.window);}
+    } else if(button.dataset.window) {closeMenu();bridge?.send?.("window", button.dataset.window);}
   });
   listen($('.lume-titlebar__drag'),"pointerdown",(event) => {
       if (event.button === 0 && !fullscreen) {
@@ -195,8 +190,6 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
       if(disposed)return;
       fullscreen=!!expanded;sync();
     },
-    setSurface(value) {if(disposed)return;surface=value==='music'?'music':'panel';sync();},
-    setImmersive(value) {if(disposed)return;immersive=!!value;visible();},
     updateAccount(message) {
       if(disposed || !isAccountSnapshot(message))return false;
       if(message.revision<=state.revision)return true;

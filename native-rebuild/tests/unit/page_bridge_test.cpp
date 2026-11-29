@@ -171,7 +171,6 @@ void TestExactVersionedCommands() {
         {L"v1|window|close", PageCommand::Close},
         {L"v1|window|drag", PageCommand::Drag},
         {L"v1|window|dropzone-local", PageCommand::WallpaperDropZoneLocal},
-        {L"v1|window|dropzone-music", PageCommand::MusicDropZone},
         {L"v1|window|dropzone-none", PageCommand::WallpaperDropZoneNone},
         {L"v1|wallpaper|dropFiles", PageCommand::WallpaperDropFiles},
         {L"v1|performance|resource-snapshot", PageCommand::PerformanceResourceSnapshot},

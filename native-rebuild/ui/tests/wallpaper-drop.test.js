@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {createBridge} from "../bridge.js";
-import {mountMusicDrop} from "../music-drop.js";
 import {mountWallpaperDrop} from "../wallpaper-drop.js";
 
 test("dropped files use native additional objects, never page-supplied path strings",()=>{
@@ -57,12 +56,11 @@ test("drop accepts multiple files only in the local zone and blocks default file
 });
 const jsdomPath=process.env.LUME_JSDOM_PATH || process.env.LUME_JSDOM;
 const {JSDOM}=jsdomPath ? createRequire(import.meta.url)(jsdomPath) : {};
-for (const order of [["wallpaper","music"],["music","wallpaper"]])
-  for (const active of ["wallpaper","music","none"])
-    test(`joint DOM drops: ${order.join(" then ")}, ${active} active`,{skip:!jsdomPath},t=>{
+const order=["wallpaper"];
+for (const active of ["wallpaper","none"])
+    test(`DOM drops: ${active} active`,{skip:!jsdomPath},t=>{
       const dom=new JSDOM(`
         <section data-wallpaper-drop-zone="local"><span id="wallpaper"></span></section>
-        <section data-music-drop-zone="local"><span id="music"></span></section>
         <div id="outside"></div>`,{pretendToBeVisual:true});
       t.after(()=>dom.window.close());
       const {document,Event}=dom.window;
@@ -71,8 +69,8 @@ for (const order of [["wallpaper","music"],["music","wallpaper"]])
       const bridge=createBridge({
         postMessageWithAdditionalObjects:(...args)=>messages.push(args),
       });
-      const mounts={wallpaper:mountWallpaperDrop,music:mountMusicDrop};
-      const send={wallpaper:batch=>bridge.dropFiles(batch),music:batch=>bridge.musicDropFiles(batch)};
+      const mounts={wallpaper:mountWallpaperDrop};
+      const send={wallpaper:batch=>bridge.dropFiles(batch)};
       const unmount=order.map(kind=>mounts[kind](document,{
         isEnabled:()=>active===kind,
         onFiles:batch=>assert.equal(send[kind](batch),true),
@@ -92,7 +90,7 @@ for (const order of [["wallpaper","music"],["music","wallpaper"]])
         document.getElementById(target).dispatchEvent(event);
         return {event,writes,effect};
       }
-      for (const target of ["wallpaper","music","outside"]) {
+      for (const target of ["wallpaper","outside"]) {
         const accepted=target===active, before=messages.length;
         const drag=dispatch("dragover",target);
         assert.equal(drag.event.defaultPrevented,true);
@@ -102,11 +100,11 @@ for (const order of [["wallpaper","music"],["music","wallpaper"]])
           order[0]===active ? [decision] : ["none",decision];
         assert.deepEqual(drag.writes,expectedWrites,
           "inactive handlers reject unclaimed drags but preserve the active domain decision");
-        assert.equal(document.querySelectorAll(".wallpaper-drop-active,.music-drop-active").length,
+        assert.equal(document.querySelectorAll(".wallpaper-drop-active").length,
           accepted ? 1 : 0);
         assert.equal(dispatch("drop",target).event.defaultPrevented,true);
         assert.equal(messages.length,before+(accepted ? 1 : 0));
-        assert.equal(document.querySelectorAll(".wallpaper-drop-active,.music-drop-active").length,0);
+        assert.equal(document.querySelectorAll(".wallpaper-drop-active").length,0);
         if (accepted) {
           assert.equal(messages.at(-1)[0],`v1|${active}|dropFiles`);
           assert.equal(messages.at(-1)[1].length,2);
@@ -116,7 +114,7 @@ for (const order of [["wallpaper","music"],["music","wallpaper"]])
       const beforeHidden=messages.length;
       if (active!=="none") dispatch("dragover",active);
       Object.defineProperty(document,"hidden",{configurable:true,value:true});
-      for (const target of ["wallpaper","music","outside"]) {
+      for (const target of ["wallpaper","outside"]) {
         assert.equal(dispatch("drop",target).event.defaultPrevented,true,
           "hiding between dragover and drop blocks delivery, but still prevents navigation");
         const drag=dispatch("dragover",target,"copy");
@@ -128,7 +126,7 @@ for (const order of [["wallpaper","music"],["music","wallpaper"]])
         assert.equal(claimed.effect,"copy");
       }
       assert.equal(messages.length,beforeHidden);
-      assert.equal(document.querySelectorAll(".wallpaper-drop-active,.music-drop-active").length,0);
+      assert.equal(document.querySelectorAll(".wallpaper-drop-active").length,0);
       assert.deepEqual(errors,[]);
       assert.equal(dispatch("dragover","outside","move",["text/plain"]).event.defaultPrevented,false);
       unmount.forEach(dispose=>dispose());

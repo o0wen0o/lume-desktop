@@ -82,11 +82,11 @@ export function home(state) {
 }
 export function card(item, state, isWidget = false) {
   const display=localizedItem(item);
-  const supported = ["clock","calendar","performance","spectrum","almanac","todayTodo","weather","organizer","icons","taskbar","minimize","radial","dock","dynamicIsland","music","notes"].includes(item.id);
-  const preferences = item.id==='music'?state.musicDesktop:item.id==='notes'?state.notes:item.id==='taskbar'?taskbarDisplayedPreferences(state):state[item.id];
+  const supported = ["clock","calendar","performance","spectrum","almanac","todayTodo","weather","organizer","icons","taskbar","minimize","radial","dock","dynamicIsland","notes"].includes(item.id);
+  const preferences = item.id==='notes'?state.notes:item.id==='taskbar'?taskbarDisplayedPreferences(state):state[item.id];
   const enabled = item.id==='organizer'?organizerDisplayedEnabled(state):supported && !!preferences?.enabled;
   const status = item.id === "clock" ? state.status : state[`${item.id}Status`];
-  const pending = item.id==='music'||item.id==='notes'?!!preferences?.pending:
+  const pending = item.id==='notes'?!!preferences?.pending:
     status === "saving" || (["taskbar","minimize","radial","dock","dynamicIsland"].includes(item.id) && status === "loading");
   const action = item.id === "clock" ? "toggle" : supported ? `${item.id}-toggle` : "unsupported";
   const busyLabel=item.id==='organizer'?`<span class="organizer-pending" data-organizer-pending role="status" ${pending?'':'hidden'}>${pending?h(organizerStatus(state)):''}</span>`:'';
@@ -97,7 +97,7 @@ export function card(item, state, isWidget = false) {
 export function catalog(state, isWidgets) {
   return `<div class="ExperienceRoot${isWidgets ? " widget-catalog" : ""}">${isWidgets ? "" : toolbar("desktopBeauty")}<div class="MarketShell"><section class="DesktopBeautyLayout">${isWidgets ? `<div class="list-back">${back(t("返回桌面美化","Back to desktop styles"))}</div>` : ""}<div class="CardGrid" role="region" aria-label="${isWidgets ? t("组件列表","Widgets") : t("桌面美化模块","Desktop styles")}">${(isWidgets ? widgets : modules).filter(item=>!item.hidden).map((item) => card(item, state, isWidgets)).join("")}</div></section></div></div>`;
 }
-export function syncMusicDesktopControls(root,state,action='music-toggle') {
+export function syncPendingToggleControls(root,state,action) {
   root.querySelectorAll(`[data-action="${action}"]`).forEach(button=>{
     button.setAttribute('aria-checked',String(state.enabled));
     button.disabled=state.pending;

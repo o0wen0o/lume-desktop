@@ -31,9 +31,8 @@ std::string GetDesktopIconsPreferencesPath();
 std::string GetTaskbarPreferencesPath();
 std::string GetTaskbarCompanionPreferencesPath();
 std::string GetMinimizePreferencesPath();
-std::string GetMusicPreferencesPath();
-std::string GetMusicBackgroundRootPath();
-std::string GetMusicBackgroundPreferencesPath();
+std::string GetNotesPath();
+std::string GetNotesWidgetPath();
 std::string GetWallpaperRootPath();
 // Same, honouring a directory chosen in Settings (empty follows the program).
 std::string GetWallpaperRootPath(const std::string& preferred);

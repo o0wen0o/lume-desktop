@@ -30,9 +30,8 @@ struct IslandCountdownSettings {
 };
 struct DynamicIslandSessionOptions {
     std::string preferencesPath;
-    // UI-thread ports. The host validates media identity and queues playback work.
+    // UI-thread ports.
     std::function<void(const std::wstring&)> notify;
-    std::function<void(dynamic_island::Action, const dynamic_island::Media&)> control;
     std::function<std::optional<dynamic_island::Media>()> externalMedia;
     std::function<void(dynamic_island::Action)> externalControl;
     std::function<void(bool playing)> externalSetPlaying;
@@ -88,8 +87,6 @@ public:
     const widget::Preferences& Snapshot() const;
     void Shutdown();
     bool Running() const;
-    // Atomic consumer state, safe for the music worker to query.
-    bool AnalysisActive() const;
     HWND Handle() const;
 private:
     struct Impl;

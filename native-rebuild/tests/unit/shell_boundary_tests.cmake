@@ -1,11 +1,3 @@
-add_executable(lume-island-media-adapter-test island_media_adapter_test.cpp)
-target_link_libraries(lume-island-media-adapter-test PRIVATE lume-island-media-adapter)
-target_compile_definitions(lume-island-media-adapter-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-set_target_properties(lume-island-media-adapter-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-lume_enable_native_warnings(lume-island-media-adapter-test)
-add_test(NAME lume-island-media-adapter-test COMMAND lume-island-media-adapter-test)
-set_tests_properties(lume-island-media-adapter-test PROPERTIES TIMEOUT 10 LABELS "isolated;music;dynamic-island")
-
 add_executable(lume-diagnostic-job-session-test diagnostic_job_session_test.cpp)
 target_link_libraries(lume-diagnostic-job-session-test PRIVATE lume-diagnostic-job-session)
 target_compile_definitions(lume-diagnostic-job-session-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
@@ -21,13 +13,6 @@ lume_enable_native_warnings(lume-desktop-service-lifecycle-test)
 add_test(NAME lume-desktop-service-lifecycle-test COMMAND lume-desktop-service-lifecycle-test)
 set_tests_properties(lume-desktop-service-lifecycle-test PROPERTIES TIMEOUT 10 LABELS "isolated;shell")
 
-add_executable(lume-music-library-coordinator-test music_library_coordinator_test.cpp)
-target_link_libraries(lume-music-library-coordinator-test PRIVATE lume-music-library-coordinator)
-set_target_properties(lume-music-library-coordinator-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-lume_enable_native_warnings(lume-music-library-coordinator-test)
-add_test(NAME lume-music-library-coordinator-test COMMAND lume-music-library-coordinator-test)
-set_tests_properties(lume-music-library-coordinator-test PROPERTIES TIMEOUT 10 LABELS "isolated;music")
-
 add_executable(lume-notes-material-selection-test notes_material_selection_test.cpp
   ${PROJECT_SOURCE_DIR}/apps/shell/notes_session.cpp)
 target_include_directories(lume-notes-material-selection-test PRIVATE ${PROJECT_SOURCE_DIR})
@@ -37,14 +22,6 @@ set_target_properties(lume-notes-material-selection-test PROPERTIES RUNTIME_OUTP
 lume_enable_native_warnings(lume-notes-material-selection-test)
 add_test(NAME lume-notes-material-selection-test COMMAND lume-notes-material-selection-test)
 set_tests_properties(lume-notes-material-selection-test PROPERTIES TIMEOUT 15 LABELS "isolated;material;notes")
-
-add_executable(lume-music-material-menu-test music_material_menu_test.cpp)
-target_compile_definitions(lume-music-material-menu-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-music-material-menu-test PRIVATE lume-music-desktop-controls ole32 user32)
-set_target_properties(lume-music-material-menu-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-lume_enable_native_warnings(lume-music-material-menu-test)
-add_test(NAME lume-music-material-menu-test COMMAND lume-music-material-menu-test)
-set_tests_properties(lume-music-material-menu-test PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE LABELS "isolated;material;music")
 
 add_executable(lume-desktop-island-notifications-test desktop_island_notifications_test.cpp)
 target_compile_definitions(lume-desktop-island-notifications-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)

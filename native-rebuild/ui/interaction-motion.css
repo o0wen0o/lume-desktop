@@ -6,21 +6,15 @@
 [data-lume-motion-item] { position: relative; z-index: 1; }
 [data-lume-motion-group] [data-lume-motion-item] { transition: color 120ms ease-out,opacity 120ms ease-out; }
 [data-lume-motion-group] [data-lume-motion-selected] { background: transparent !important; box-shadow: none !important; }
-[data-lume-motion-group="underline"] [data-lume-motion-selected] { border-bottom-color: transparent !important; }
 [data-lume-motion-group] > .HomeModuleHighlight { visibility: hidden; transition: none !important; }
 [data-lume-motion-menu][hidden][data-lume-motion-closing] { display: var(--lume-menu-display,block) !important; pointer-events: none !important; }
 .setting-select-trigger svg,.wallpaper-select-trigger svg { transition: rotate 170ms var(--lume-ease); }
 .setting-select-trigger[aria-expanded="true"] svg,.wallpaper-select-trigger[aria-expanded="true"] svg { rotate: 180deg; }
-.MusicVisualizerMenu button,.MusicBackgroundSourceMenu button,.MusicAudioQualityMenu button {
-  transition: background-color 110ms ease-out,color 110ms ease-out;
-}
 .island-compact-picker__chip { transition: border-color 160ms ease-out,box-shadow 160ms ease-out; }
-.MusicProviderTabs button { transition: border-color 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .setting-select-trigger svg,.wallpaper-select-trigger svg,
-  .MusicVisualizerMenu button,.MusicBackgroundSourceMenu button,.MusicAudioQualityMenu button {
+  .setting-select-trigger svg,.wallpaper-select-trigger svg {
     transition: none !important;
   }
   [data-lume-motion-group] [data-lume-motion-item] { transition: none !important; }
-  .island-compact-picker__chip,.MusicProviderTabs button { transition: none !important; }
+  .island-compact-picker__chip { transition: none !important; }
 }

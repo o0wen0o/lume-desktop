@@ -42,7 +42,7 @@ export const modules = [
   {
     id: "widgets",
     title: "桌面组件",
-    description: "时间、日历、天气、黄历、性能、音乐、音频频谱与图标收纳",
+    description: "时间、日历、天气、黄历、性能、音频频谱与图标收纳",
   },
 ];
 export const widgets = [
@@ -70,11 +70,6 @@ export const widgets = [
     description: "在桌面查看 CPU、GPU、内存与网络状态。",
   },
   {
-    id: "music",
-    title: "音乐",
-    description: "在桌面显示 Lume 音乐的歌曲和进度，并控制播放、暂停与切歌。",
-  },
-  {
     id: "spectrum",
     title: "音频频谱",
     description: "跟随电脑正在播放的声音，在桌面显示彩色音频频谱。",
@@ -100,14 +95,13 @@ const englishItems = {
   dock: ["Dock", "Launchpad and favourite apps"],
   dynamicIsland: ["Dynamic Island", "Music playback information and controls"],
   radial: ["Radial menu", "Quick access to screenshot and desktop tools"],
-  widgets: ["Desktop widgets", "Clock, calendar, weather, almanac, performance, music, audio spectrum and icon organizer"],
+  widgets: ["Desktop widgets", "Clock, calendar, weather, almanac, performance, audio spectrum and icon organizer"],
   notes: ["Notes", "Show a sticky note on your desktop; open it to write and manage Markdown notes."],
   clock: ["Clock", "Display the time on your desktop in three styles: Style 1, Style 2 and Style 3."],
   calendar: ["Calendar", "Display a monthly calendar on your desktop with today highlighted."],
   weather: ["Weather", "Display current weather on your desktop."],
   almanac: ["Almanac", "Display the lunar calendar and daily auspicious and inauspicious activities."],
   performance: ["Performance", "View CPU, GPU, memory and network status on your desktop."],
-  music: ["Music", "Display the current Lume Music track and progress, with playback and track controls."],
   spectrum: ["Audio spectrum", "Show a colourful audio spectrum of whatever your computer is playing."],
   organizer: ["Icon organizer", "Organize shortcuts, files and folders on your desktop."],
 };

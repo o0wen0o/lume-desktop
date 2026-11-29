@@ -35,24 +35,6 @@ target_compile_definitions(lume-desktop-icons-windows PRIVATE UNICODE _UNICODE W
 target_link_libraries(lume-desktop-icons-windows PUBLIC lume-core PRIVATE user32 shell32 oleacc oleaut32 ole32 uuid)
 lume_enable_native_warnings(lume-desktop-icons-windows)
 
-add_library(lume-music-host-audio STATIC platform/windows/music_audio_engine.cpp platform/windows/music_http_stream.cpp platform/windows/music_http_flac_decoder.cpp)
-target_include_directories(lume-music-host-audio PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(lume-music-host-audio PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-music-host-audio PUBLIC lume-core PRIVATE winmm mfplat mfreadwrite mfuuid ole32 winhttp)
-lume_enable_native_warnings(lume-music-host-audio)
-
-add_library(lume-music-host-client STATIC platform/windows/music_host_client.cpp)
-target_include_directories(lume-music-host-client PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(lume-music-host-client PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-music-host-client PUBLIC lume-core PRIVATE advapi32)
-lume_enable_native_warnings(lume-music-host-client)
-
-add_library(lume-music-local STATIC platform/windows/music_local_files.cpp platform/windows/music_local_lyrics.cpp)
-target_include_directories(lume-music-local PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(lume-music-local PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-music-local PUBLIC lume-core PRIVATE ole32 shell32 uuid)
-lume_enable_native_warnings(lume-music-local)
-
 add_library(lume-installer-shutdown STATIC platform/windows/installer_shutdown.cpp)
 target_include_directories(lume-installer-shutdown PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_features(lume-installer-shutdown PUBLIC cxx_std_17)
@@ -150,14 +132,6 @@ target_compile_definitions(lume-widget-window PRIVATE UNICODE _UNICODE WIN32_LEA
 target_link_libraries(lume-widget-window PUBLIC lume-core lume-widget-ui lume-widget-material PRIVATE user32 gdi32 shell32 shcore)
 lume_enable_native_warnings(lume-widget-window)
 
-add_library(lume-music-desktop-controls STATIC platform/windows/music_desktop_controls.cpp)
-target_include_directories(lume-music-desktop-controls PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(lume-music-desktop-controls PRIVATE
-  UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
-target_link_libraries(lume-music-desktop-controls PUBLIC lume-widget-window
-  PRIVATE lume-music-library lume-music-accounts runtimeobject shcore crypt32 windowscodecs ole32 uuid comctl32)
-lume_enable_native_warnings(lume-music-desktop-controls)
-
 add_library(lume-performance-view STATIC platform/windows/performance/performance_view.cpp)
 
 add_library(lume-spectrum-view STATIC platform/windows/spectrum/spectrum_view.cpp)
@@ -237,11 +211,3 @@ target_link_libraries(lume-native-reminder PUBLIC lume-core PRIVATE lume-widget-
 lume_enable_native_warnings(lume-native-reminder)
 
 add_subdirectory(platform/windows/taskbar)
-
-# Whole-song decode for the 音符律动 melody analysis; runs in the shell, apart
-# from the playback host.
-add_library(lume-music-score-source STATIC platform/windows/music_score_source.cpp platform/windows/music_http_stream.cpp platform/windows/music_http_flac_decoder.cpp)
-target_include_directories(lume-music-score-source PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(lume-music-score-source PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(lume-music-score-source PUBLIC lume-core PRIVATE mfplat mfreadwrite mfuuid ole32 winhttp)
-lume_enable_native_warnings(lume-music-score-source)

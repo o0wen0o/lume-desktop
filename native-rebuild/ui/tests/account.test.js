@@ -74,7 +74,7 @@ test('设置、账号与标题栏图标来源声明覆盖版本、许可与实�
     'node_modules/@fortawesome/free-solid-svg-icons/LICENSE.txt',
     'SettingsWindow.tsx','UserSettings.tsx',
     'faSliders','faUserGear','faRocket','faInfoCircle','faCamera','faRotate',
-    'faRightFromBracket','faCircleUser','faGear','faMusic',
+    'faRightFromBracket','faCircleUser','faGear',
     'third_party/folia-major/upstream/shared/lume-titlebar/titlebar.ts',
     'third_party/folia-major/upstream/shared/lume-titlebar/assets/vip-badge.webp',
     'src/vscode-windhawk-ui/apps/vscode-windhawk-ui/src/app/panel/assets/vip-badge.webp',

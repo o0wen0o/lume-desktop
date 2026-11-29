@@ -32,11 +32,6 @@ export function installStartupBrowserApis(view) {
   };
   view.Element.prototype.getAnimations = () => [];
   view.requestAnimationFrame = callback => frames.push(callback);
-  // App navigation mounts the music compositor; pixels are verified in Edge.
-  view.HTMLCanvasElement.prototype.getContext = function (type) {
-    return type === "2d" ? { globalAlpha: 1, fillStyle: "",
-      clearRect() {}, fillRect() {}, drawImage() {} } : null;
-  };
 
   return async (commands, connected = true) => {
     const readyCount = () => commands.filter(message => message === "v1|ready").length;

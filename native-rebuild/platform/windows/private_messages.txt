@@ -18,7 +18,6 @@
 25           local     platform/windows/webview_page_window.cpp
 26           local     platform/windows/webview_page_window.cpp
 27           local     platform/windows/webview_page_window.cpp
-28           local     platform/windows/webview_page_window.cpp
 41           local     platform/windows/application_tray.cpp
 42           shared    platform/windows/lume_window_ids.h
 43           shared    platform/windows/lume_window_ids.h
@@ -52,7 +51,6 @@
 0x6b1        local     apps/shell/organizer_session.cpp
 0x6c1        local     platform/windows/organizer/desktop_organizer_source.cpp
 0x6c2        local     platform/windows/organizer/desktop_organizer_source.cpp
-0x6d1        local     platform/windows/music_desktop_controls.cpp
 0x6d1        local     platform/windows/radial/radial_shortcut.h
 0x6d2        local     platform/windows/radial/radial_shortcut.h
 0x6d3        local     platform/windows/radial/radial_shortcut.cpp

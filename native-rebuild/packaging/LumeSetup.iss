@@ -78,7 +78,7 @@ Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSim
 ; Downloaded wallpapers live beside the program. Lume runs as the signed-in user,
 ; so that user must be able to write here; uninstalling keeps the library.
 Name: "{app}\Wallpapers"; Permissions: users-modify; Flags: uninsneveruninstall
-; Account, to-dos, music library and settings live here by default. Same rule:
+; Account, to-dos and settings live here by default. Same rule:
 ; the signed-in user writes it and an uninstall keeps it.
 Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
 
@@ -100,11 +100,6 @@ Source: "{#SourceDir}\Assets\StoreLogo.png"; DestDir: "{app}\Assets"; Flags: ign
 #if FileExists(SourceDir + "\LumeGlass.dll")
 Source: "{#SourceDir}\LumeGlass.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LumeGlass.NOTICE"; DestDir: "{app}"; Flags: ignoreversion
-#endif
-Source: "{#SourceDir}\LumeMusicHost.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\music-runtime.json"; DestDir: "{app}"; Flags: ignoreversion
-#if DirExists(SourceDir + "\music-runtime")
-Source: "{#SourceDir}\music-runtime\*"; DestDir: "{app}\music-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
 Source: "{#SourceDir}\LumeIconHost.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LumeMinimizeHost32.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -147,6 +142,16 @@ Root: HKLM; Subkey: "Software\Classes\lume"; ValueType: string; ValueName: ""; V
 Root: HKLM; Subkey: "Software\Classes\lume"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKLM; Subkey: "Software\Classes\lume\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LumeShell.exe,0"
 Root: HKLM; Subkey: "Software\Classes\lume\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LumeShell.exe"" --login-callback ""%1"""
+
+[InstallDelete]
+; Lume no longer ships a music player. An upgrade removes what earlier versions
+; installed for it; the user's own music data under {app}\Data is kept.
+Type: files; Name: "{app}\LumeMusicHost.exe"
+Type: files; Name: "{app}\music-runtime.json"
+Type: filesandordirs; Name: "{app}\music-runtime"
+Type: filesandordirs; Name: "{app}\licenses\music-online"
+Type: filesandordirs; Name: "{app}\ui\music*"
+Type: filesandordirs; Name: "{app}\ui-recovery\music*"
 
 [UninstallDelete]
 ; Hook DLLs moved aside during an update while another process still had them loaded.

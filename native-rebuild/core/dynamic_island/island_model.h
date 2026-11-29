@@ -7,10 +7,6 @@
 #include <vector>
 
 namespace lume::dynamic_island {
-// One timed lyric line: seconds into the track; end is the next line's start
-// when the line has no own end.
-struct LyricCue { double start = 0, end = 0; std::wstring text; };
-using LyricCues = std::shared_ptr<const std::vector<LyricCue>>;
 // Public projection only: no file paths, credentials, playback host or Dock types.
 struct Media {
     std::uint64_t session = 0;
@@ -22,10 +18,6 @@ struct Media {
     float energy = 0;
     std::array<float, 16> spectrum{};
     std::string app;  // UTF-8 AppUserModelID of the playing program; empty for Lume's own player.
-    // Timed lines of the track, shared and immutable; null without lyrics or
-    // when position is not the true playback position. The island picks the
-    // line itself from position, carried forward while playing.
-    LyricCues lyrics;
     // An external player's position is measured, even if its total is unknown.
     // A missing timeline must never be replaced by a clock started by Lume.
     bool positionKnown = false;

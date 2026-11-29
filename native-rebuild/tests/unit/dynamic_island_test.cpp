@@ -1574,7 +1574,8 @@ void Scenario(){
     shell::DynamicIslandSessionOptions options;
     options.preferencesPath="island.json";options.monotonicMillis=[&]{return now;};
         options.notify=[&](const auto&){++notifications;};
-    options.control=[&](auto action,const auto& projection){Check(projection.session==7&&projection.id=="fixture","control retains native identity");last=action;++controls;};
+    options.externalControl=[&](auto action){last=action;++controls;};
+    options.externalSetPlaying=[&](bool){last=dynamic_island::Action::Toggle;++controls;};
     options.weatherActive=[&](bool active){weatherActive=active;};
     options.weather=[] {dynamic_island::Weather value;value.enabled=value.available=value.hasRange=true;
         value.low=12;value.high=20;value.temperature=18;value.humidity=65;value.condition=L"多云";return value;};

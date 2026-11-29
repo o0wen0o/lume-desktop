@@ -121,7 +121,7 @@ int main(int argc,char** argv) {
         };
         await document.fonts.ready;
         const routes=['home','wallpaperLocal','wallpaperOfficial','desktopBeauty','widgets',
-          'clock','calendar','performance','spectrum','almanac','todayTodo','weather','organizer','icons','taskbar','minimize','music','dock','dynamicIsland',
+          'clock','calendar','performance','spectrum','almanac','todayTodo','weather','organizer','icons','taskbar','minimize','dock','dynamicIsland',
           'applicationSettings','user','autostart','support','about','modal'];
         for(const page of routes){
           if(page==='modal'){
@@ -165,7 +165,7 @@ int main(int argc,char** argv) {
       })().catch(error=>chrome.webview.postMessage({scope:'scale-probe',action:'error',detail:String(error)}));
     )JS",dpi);
     if(timeout)KillTimer(nullptr,timeout);
-    Check(result==0&&finished&&count==100,"all 24 manager routes and the top-layer modal finish four native scale transitions");
+    Check(result==0&&finished&&count==96,"all 23 manager routes and the top-layer modal finish four native scale transitions");
     std::ofstream("interface-scale-"+std::to_string(dpi)+"-evidence.json")<<samples.dump(2);
     if(!failed)std::cout<<"PASS: "<<count<<" real WebView page samples at DPI "<<dpi<<", anchor and proportional text/control geometry\n";
     return failed?1:0;

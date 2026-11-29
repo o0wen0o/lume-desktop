@@ -1,4 +1,4 @@
-// Real index/CSP/app.js navigation, including the music component's separate router.
+// Real index/CSP/app.js navigation.
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -10,7 +10,7 @@ await mkdir(output,{recursive:true});
 const harness=await createBrowserHarness(output);
 const summaries=[];
 const routes=['clock','calendar','performance','spectrum','almanac','todayTodo','weather','organizer',
-  'icons','taskbar','minimize','radial','dock','music-desktop'];
+  'icons','taskbar','minimize','radial','dock'];
 try {
   for(const viewport of viewports) {
     const fixture=await createFixturePage(harness,viewport);
@@ -47,24 +47,16 @@ try {
             }
           }
           setLanguage('zh-CN');
-          const {musicDesktopPage}=await import('/music.js');const root=document.createElement('main');
-          root.innerHTML=musicDesktopPage({pending:true});
-          if(!root.querySelector('.status').hidden||root.querySelector('.status').textContent)throw Error('music saving notice');
-          root.innerHTML=musicDesktopPage({pending:false,error:'save'});
-          if(root.querySelector('.status').hidden)throw Error('music missing error');
-          return checked.length+1;
+          return checked.length;
         });
-        assert.equal(quiet,29,'all component settings suppress save/apply progress and retain errors');
+        assert.equal(quiet,28,'all component settings suppress save/apply progress and retain errors');
       }
       // Existing end-to-end parameter coverage for all visible catalog entries.
       // The minimize animation is deliberately hidden from the product catalog.
       for(const component of components.filter(value=>value.scope!=='minimize'))
         await checkSettingsPages(fixture,component);
       for(const scope of routes) {
-        await page.evaluate(scope=>{
-          if(scope==='music-desktop')componentFixture.navigate('music','desktop');
-          else componentFixture.navigate(scope);
-        },scope);
+        await page.evaluate(scope=>componentFixture.navigate(scope),scope);
         const root=page.locator(`[data-settings-scope="${scope}"]`);
         await root.waitFor({state:'visible'});
         assert.equal(await root.count(),1,`${scope}: real route uses the shared frame`);
@@ -78,7 +70,7 @@ try {
             const details=body.querySelector('.settings-details');
             const heading=body.querySelector('.settings-component-title');
             const controls=[...body.querySelectorAll('input,select,button[id],button[data-action]')].map(node=>
-              `${node.id}|${node.dataset.action||node.dataset.musicAction||''}|${node.type}|${node.getAttribute('role')||''}`);
+              `${node.id}|${node.dataset.action||''}|${node.type}|${node.getAttribute('role')||''}`);
             return {scope:element.dataset.settingsScope,tab,selected,
               tabs:[...nav.querySelectorAll('[role="tab"]')].map(node=>node.dataset.tab),
               navWidth:n.width,navRight:n.right,bodyLeft:b.left,
@@ -111,7 +103,7 @@ try {
           else if(originalControls)assert.deepEqual(geometry.controls,originalControls,`${scope}: returning preserves parameter controls`);
           else originalControls=geometry.controls;
           summaries.push({viewport,...geometry});
-          if(['taskbar','icons','weather','dock','music-desktop'].includes(scope)&&tab!=='settings')
+          if(['taskbar','icons','weather','dock'].includes(scope)&&tab!=='settings')
             await page.screenshot({path:path.join(output,`${viewport.width}-${scope}-${tab}.png`)});
         }
         if(['taskbar','icons','weather'].includes(scope))await page.screenshot({path:path.join(output,`${viewport.width}-${scope}-settings.png`)});

@@ -115,8 +115,6 @@ int main() {
     files.fail = false;
     auto wrong = selected; wrong.id = "n-first";
     Expect(!session.HandleMaterialSelection(wrong),"note identity and window must match together");
-    wrong = selected; wrong.target = shell::NativeMaterialTarget::MusicDesktop;
-    Expect(!session.HandleMaterialSelection(wrong),"foreign material target rejected");
     wrong = selected; wrong.id = "n-missing";
     Expect(!session.HandleMaterialSelection(wrong),"deleted or unknown note is not recreated by replay");
     session.SetMaterialSelectionHandler({});

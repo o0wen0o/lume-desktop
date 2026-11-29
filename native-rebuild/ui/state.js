@@ -1,4 +1,3 @@
-import {enterMusic, leaveMusic} from "./music-navigation.js";
 import {initialIslandState,reduceIslandState,unavailableIslandState} from './island-state.js';
 import {dockAnimationDurationDefault,dockReflectionDefaults,dockSummonShortcutDefault} from './dock.js';
 import {initialSystemFeatureState,reduceSystemFeatureState,unavailableSystemFeatureState} from './system-feature-state.js';
@@ -13,7 +12,6 @@ const leavingWallpaperEngagement = (state,view) => state.view==="wallpaperDetail
 export const initialState = () => ({
   view: "home",
   history: [],
-  musicReturn: null,
   slide: 0,
   query: "",
   clock: { enabled: false, style: "welfare" },
@@ -100,7 +98,6 @@ const views = [
   "dynamicIsland",
   "search",
   "wallpaperDetail",
-  "music",
   "applicationSettings",
   "unavailable",
 ];
@@ -142,26 +139,16 @@ export function reduce(state, event) {
       return {...state,wallpaperBrowse:{...state.wallpaperBrowse,[key]:{...state.wallpaperBrowse[key],page:event.page}}};
     }
     case "navigate":
-      if (event.view === "music") return enterMusic(state.view==="wallpaperDetail"
-        ? {...state,wallpaperEngagement:leavingWallpaperEngagement(state,"music")} : state);
-      if (state.view === "music" && event.view !== "applicationSettings") {
-        const panel={...leaveMusic(state),history:[...(state.musicReturn?.history || []),state.musicReturn?.view || "home"]};
-        return views.includes(event.view)?{...panel,view:event.view,musicReturn:null,
-          query:event.query ?? panel.query,wallpaperSearchPage:event.query!==undefined?1:panel.wallpaperSearchPage}:state;
-      }
       return views.includes(event.view)
         ? {
             ...state,
             view: event.view,
             wallpaperEngagement:leavingWallpaperEngagement(state,event.view),
             history: [...state.history, state.view],
-            musicReturn:state.view === "music" && event.view !== "applicationSettings" ? null : state.musicReturn,
             query: event.query ?? state.query,
             wallpaperSearchPage:event.query !== undefined ? 1 : state.wallpaperSearchPage,
           }
         : state;
-    case "music-leave":
-      return leaveMusic(state);
     case "back":
       {
         const view=state.history.at(-1) || "home";
@@ -170,7 +157,6 @@ export function reduce(state, event) {
         view,
         wallpaperEngagement:leavingWallpaperEngagement(state,view),
         history: state.history.slice(0, -1),
-        musicReturn:view==="music"?state.musicReturn:null,
       };
       }
     case "carousel":

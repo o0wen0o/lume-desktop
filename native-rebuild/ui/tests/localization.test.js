@@ -57,14 +57,14 @@ function renderCases(state = initialState()) {
   return cases;
 }
 
-// 中文渲染基线：内页移除重复主开关，音乐卡片接通开关，图标卡片文案与默认值同步当前要求。
+// 中文渲染基线：内页移除重复主开关，音乐卡片随内置播放器移除，图标卡片文案与默认值同步当前要求。
 const chineseBaseline = {
   "home": "6cc6fe7f974db49b809b2d7fc26197a2c80e7900c7dee8ff1b729b49b2686488",
   "toolbar": "14c298cb021ad2e108e54f79de08803f3a0972105dd670a5ff062545d1a03309",
-  "catalog": "fac96d7dda631b8b3783af1adf8ea4a32fcc3f7f61f4d6774766c245d7a46cee",
-  "widgets": "e832b6e5b8a6804afc4f839b34be3b240c0cc331086d8ee458dcef62593aed4f",
+  "catalog": "f790cf524d0287c249d814ae35d43a7cb9cb769a6600b3da97998521342a3257",
+  "widgets": "fc8bdb1644ffb13c9d4e88b5b6cec6c3d8749fbcd988cd529ffb8276daf62077",
   "library": "c50a1347938c82e6eb7dbb2cda9999a571d33ff82654d80bb0bac8d1368e1a3c",
-  "search": "fb0d3fb0206bcc0c2908e17dc9f49dc8351d16ea9a77458d98ff9e380319e1bb",
+  "search": "640dcbb583334d47375e05e33c5a644c5f1ccd27d47b5c0dca064ed915147f17",
   "detail": "e7aa3f2e4af81c04d10a86c0f6465160b9ca2aca8ff37ed277f71aa4da91878b",
   "clock-settings": "0e9e767c7a127a8aa0c52d93ae6bfc5ceabcc89f78e1c91a290c9452a90eefad",
   "clock-details": "fbbdbe9315e1fae64ed20daa46044d40d225a0f3caf30a330c18cd41bcd01fa0",
@@ -156,7 +156,7 @@ test("catalog localizes only known module display fields and never mutates Chine
   assert.deepEqual([catalogData.modules, catalogData.widgets], raw);
   const html = pages.catalog(initialState(), false) + pages.catalog(initialState(), true);
   for (const label of ["Taskbar appearance", "Icon hiding", "Desktop widgets",
-    "Clock", "Calendar", "Weather", "Almanac", "Performance", "Music", "Icon organizer"]) assert.ok(html.includes(label), label);
+    "Clock", "Calendar", "Weather", "Almanac", "Performance", "Icon organizer"]) assert.ok(html.includes(label), label);
   // The minimize animation is temporarily hidden from the catalog.
   assert.ok(!html.includes("macOS minimize animation"), "minimize animation hidden");
   assert.match(pages.search({ ...initialState(), query: "天气" }), />Weather<\/h3>/);
@@ -808,30 +808,9 @@ test("real app fixed feedback and unavailable module titles switch languages wit
     });
     find('[data-view="desktopBeauty"]').click();
     find('[data-open="widgets"]').click();
-    find('[data-open="music"]').click();
-    await import("../music-entry.js");
-    for(let index=0;index<8;index++)await Promise.resolve();
-    const beforeLanguage = commands.length;
-    for (const value of ["zh-CN", "en", "zh-CN"]) {
-      language(value);
-      const english=value==="en";
-      assert.equal(find("[data-titlebar-music]").getAttribute("aria-label"),english?"Wallpaper":"壁纸");
-      find("[data-titlebar-music]").click();
-      assert.equal(document.querySelector(".MusicRoot"),null,"titlebar leaves the music surface");
-      assert.equal(find("[data-titlebar-music]").getAttribute("aria-label"),english?"Music":"音乐");
-      find("[data-titlebar-music]").click();
-      await import("../music-entry.js");
-      for(let index=0;index<8;index++)await Promise.resolve();
-      assert.ok(find(".MusicRoot"),"titlebar re-enters the music surface");
-      assert.equal(find("[data-titlebar-music]").getAttribute("aria-label"),english?"Wallpaper":"壁纸");
-      assert.doesNotMatch(find("#notice").textContent, /Music is not yet available|音乐暂未接入/);
-    }
-    const lifecycle=commands.slice(beforeLanguage).filter(command=>command?.scope==="music").map(command=>command.action);
-    assert.equal(lifecycle.filter(action=>action==="open").length,3);
-    assert.equal(lifecycle.filter(action=>action==="close").length,3);
     navigate("clock");
     find('[data-action="back"]').click();
-    const unknown = find('[data-open="music"]');
+    const unknown = find('[data-open="spectrum"]');
     unknown.dataset.open = "unknown-module";
     unknown.click();
     for (const value of ["en", "zh-CN"]) {

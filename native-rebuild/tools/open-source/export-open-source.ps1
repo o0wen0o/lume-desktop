@@ -63,13 +63,11 @@ foreach ($excluded in @('native-rebuild\tools\release\publish-release.ps1',
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
 }
 
-Copy-Item -LiteralPath (Join-Path $destination 'native-rebuild\ui\music-effects\reference\licenses\Folia-AGPL-3.0.txt') -Destination (Join-Path $destination 'LICENSE')
-foreach ($name in @('README.md', 'BUILDING.md', 'THIRD-PARTY.md')) {
+foreach ($name in @('LICENSE', 'README.md', 'BUILDING.md', 'THIRD-PARTY.md')) {
     Copy-Item -LiteralPath (Join-Path $destination "native-rebuild\tools\open-source\$name") -Destination (Join-Path $destination $name)
 }
 @('build-artifacts/', 'native-rebuild/build/', 'native-rebuild/out/', 'native-rebuild/.vs/',
-  'native-rebuild/.cache/', 'native-rebuild/music-runtime/node_modules/', 'native-rebuild/music-runtime/dist/',
-  'native-rebuild/music-runtime/runtime/', 'LumeSetup-*.exe', '*.user', '*.suo', '*.log', '*.pfx', '*.p12', '.env', '.env.local') -join "`r`n" |
+  'native-rebuild/.cache/', 'LumeSetup-*.exe', '*.user', '*.suo', '*.log', '*.pfx', '*.p12', '.env', '.env.local') -join "`r`n" |
     Set-Content -LiteralPath (Join-Path $destination '.gitignore') -Encoding ascii
 
 $cmake = Get-Content -LiteralPath (Join-Path $destination 'native-rebuild\CMakeLists.txt') -Raw

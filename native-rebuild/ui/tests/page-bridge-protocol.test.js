@@ -21,7 +21,7 @@ const exact = new Set([...source.matchAll(/\{\s*L"(v1\|[^"]*)"\s*,\s*PageCommand
 const numeric = [...source.matchAll(/\{L"(v1\|[^"]*\|)",(\d+),(\d+|dynamic_island::ExpandedLayoutMaximum),PageCommand::\w+[,}]/g)]
   .map(m => ({prefix: m[1], min: Number(m[2]), max: m[3]==='dynamic_island::ExpandedLayoutMaximum'?layoutConstants.get('ExpandedLayoutMaximum'):Number(m[3])}));
 // Drops carry files and go through postMessageWithAdditionalObjects, not send().
-const dropMessages = ['v1|wallpaper|dropFiles', 'v1|music|dropFiles'];
+const dropMessages = ['v1|wallpaper|dropFiles'];
 
 const hostAccepts = message => exact.has(message) || numeric.some(({prefix, min, max}) => {
   if (!message.startsWith(prefix)) return false;

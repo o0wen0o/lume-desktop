@@ -32,9 +32,6 @@ using namespace webview_detail;
 namespace {
 constexpr const wchar_t* kClassName = lume::window_ids::ManagerClass;
 constexpr wchar_t kPageUrl[] = L"https://lume.local/index.html";
-constexpr wchar_t kMusicFontPrefix[] = L"https://lume-fonts.local/";
-constexpr wchar_t kMusicFontFilter[] = L"https://lume-fonts.local/*";
-constexpr std::uint64_t kMaxMusicFontBytes = 50ULL * 1024 * 1024;
 constexpr UINT kDragMessage = WM_APP + 21;
 constexpr UINT kFullscreenMessage = WM_APP + 22;
 constexpr UINT kPageCommandMessage = WM_APP + 23;
@@ -42,7 +39,6 @@ constexpr UINT kWallpaperCommandMessage = WM_APP + 24;
 constexpr UINT kWallpaperDropMessage = WM_APP + 25;
 constexpr UINT kApplicationCommandMessage = WM_APP + 26;
 constexpr UINT kLifecycleCleanupMessage = WM_APP + 27;
-constexpr UINT kMusicDropMessage = WM_APP + 28;
 constexpr UINT_PTR kStartupTimeout = 1;
 constexpr UINT_PTR kCleanupTimeout = 2;
 constexpr UINT_PTR kIntegrityPoll = 3;
@@ -73,92 +69,6 @@ bool IsPageUrl(const wchar_t* value) {
     if (!value) return false;
     const std::wstring_view uri(value), base(kPageUrl);
     return uri == base || (uri.size() > base.size() && uri.substr(0, base.size()) == base && uri[base.size()] == L'#');
-}
-struct FontReadHandle {
-    HANDLE value = INVALID_HANDLE_VALUE;
-    explicit FontReadHandle(HANDLE handle) : value(handle) {}
-    ~FontReadHandle() { if (value != INVALID_HANDLE_VALUE) CloseHandle(value); }
-    FontReadHandle(const FontReadHandle&) = delete;
-    FontReadHandle& operator=(const FontReadHandle&) = delete;
-};
-struct TaskString {
-    LPWSTR value = nullptr;
-    ~TaskString() { CoTaskMemFree(value); }
-};
-const wchar_t* MusicFontType(std::wstring_view uri, std::wstring_view& filename) {
-    constexpr std::wstring_view prefix(kMusicFontPrefix);
-    if (uri.substr(0, prefix.size()) != prefix) return nullptr;
-    filename = uri.substr(prefix.size());
-    if (filename.size() < 36 || filename.size() > 38 || filename[32] != L'.' ||
-        filename.substr(0, 32).find_first_not_of(L"0123456789abcdef") != filename.npos) return nullptr;
-    const auto extension = filename.substr(33);
-    if (extension == L"ttf") return L"font/ttf";
-    if (extension == L"otf") return L"font/otf";
-    if (extension == L"woff") return L"font/woff";
-    if (extension == L"woff2") return L"font/woff2";
-    return nullptr;
-}
-bool FontFileMatches(HANDLE file, std::uint64_t expected) {
-    BY_HANDLE_FILE_INFORMATION info{};
-    return file != INVALID_HANDLE_VALUE && GetFileType(file) == FILE_TYPE_DISK &&
-        GetFileInformationByHandle(file, &info) &&
-        !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) &&
-        info.nNumberOfLinks == 1 &&
-        ((static_cast<std::uint64_t>(info.nFileSizeHigh) << 32) | info.nFileSizeLow) == expected;
-}
-ComPtr<IStream> ReadMusicFont(const std::wstring& directory, std::wstring_view filename,
-    std::uint64_t expected) {
-    if (!expected || expected > kMaxMusicFontBytes || directory.size() < 3 ||
-        directory.size() > 32700 || directory.find(L'\0') != directory.npos ||
-        directory[1] != L':' || (directory[2] != L'\\' && directory[2] != L'/') ||
-        !((directory[0] >= L'A' && directory[0] <= L'Z') ||
-          (directory[0] >= L'a' && directory[0] <= L'z')) ||
-        directory.find(L':', 2) != directory.npos) return {};
-    const std::filesystem::path root(directory);
-    for (const auto& part : root.relative_path()) {
-        const auto name = part.native();
-        if (name.empty() || name == L"." || name == L".." ||
-            name.back() == L'.' || name.back() == L' ') return {};
-    }
-    // Keep every checked ancestor pinned until the bytes have been copied.
-    // Deny write/delete sharing so none can become a junction or be renamed.
-    std::vector<std::unique_ptr<FontReadHandle>> ancestors;
-    auto holdDirectory = [&](const std::filesystem::path& path) {
-        auto handle = std::make_unique<FontReadHandle>(CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES,
-            FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
-        BY_HANDLE_FILE_INFORMATION info{};
-        if (handle->value == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(handle->value, &info) ||
-            !(info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-            (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
-        ancestors.push_back(std::move(handle));
-        return true;
-    };
-    auto path = root.root_path();
-    if (!holdDirectory(path)) return {};
-    for (const auto& part : root.relative_path()) {
-        path /= part;
-        if (!holdDirectory(path)) return {};
-    }
-    const FontReadHandle file(CreateFileW((root / std::wstring(filename)).c_str(), GENERIC_READ,
-        FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-    if (!FontFileMatches(file.value, expected)) return {};
-    ComPtr<IStream> stream;
-    if (FAILED(CreateStreamOnHGlobal(nullptr, TRUE, stream.Put()))) return {};
-    std::array<char, 65536> buffer{};
-    auto remaining = expected;
-    while (remaining) {
-        const auto wanted = static_cast<DWORD>(std::min<std::uint64_t>(remaining, buffer.size()));
-        DWORD read = 0;
-        ULONG written = 0;
-        if (!ReadFile(file.value, buffer.data(), wanted, &read, nullptr) || read != wanted ||
-            FAILED(stream->Write(buffer.data(), read, &written)) || written != read) return {};
-        remaining -= read;
-    }
-    if (!FontFileMatches(file.value, expected) || FAILED(stream->Seek({}, STREAM_SEEK_SET, nullptr))) return {};
-    // WebView receives an immutable snapshot, never a path it could reopen.
-    return stream;
 }
 }
 
@@ -208,18 +118,13 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     CommandHandler handler;
     WallpaperHandler wallpaperHandler;
     WallpaperDropHandler wallpaperDropHandler;
-    MusicDropHandler musicDropHandler;
     ApplicationCommandHandler applicationHandler;
     VisibilityHandler visibilityHandler;
     std::wstring wallpaperMediaDirectory;
-    std::wstring musicFontDirectory;
-    MusicFontAssetLookup musicFontAssetLookup;
     std::deque<ui::WallpaperPageCommand> wallpaperCommands;
     std::deque<std::vector<std::wstring>> wallpaperDrops;
-    std::deque<std::vector<std::wstring>> musicDrops;
     std::deque<std::wstring> applicationCommands;
     bool wallpaperDropZoneLocal = false;
-    bool musicDropZoneLocal = false;
     ComPtr<ICoreWebView2Environment> environment;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
@@ -237,8 +142,6 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     }
     EventRegistrationToken messageToken{}, navigationToken{}, popupToken{}, completedToken{};
     bool messageRegistered = false, navigationRegistered = false, popupRegistered = false, completedRegistered = false;
-    EventRegistrationToken fontResourceToken{};
-    bool fontResourceRegistered = false, fontFilterRegistered = false;
 
     ~State() { Close(); if (loader) FreeLibrary(loader); }
     void Close() {
@@ -246,7 +149,6 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
         lifecycle.Close();
         wallpaperCommands.clear();
         wallpaperDrops.clear();
-        musicDrops.clear();
         applicationCommands.clear();
         closing = true;
         if (hwnd) KillTimer(hwnd, kStartupTimeout);
@@ -258,8 +160,6 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
             if (navigationRegistered) view->remove_NavigationStarting(navigationToken);
             if (popupRegistered) view->remove_NewWindowRequested(popupToken);
             if (completedRegistered) view->remove_NavigationCompleted(completedToken);
-            if (fontResourceRegistered) view->remove_WebResourceRequested(fontResourceToken);
-            if (fontFilterRegistered) view->RemoveWebResourceRequestedFilter(kMusicFontFilter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
         }
         if (controller) controller->Close();
         suspendInFlight = false;
@@ -268,10 +168,8 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
         handler = {};
         wallpaperHandler = {};
         wallpaperDropHandler = {};
-        musicDropHandler = {};
         applicationHandler = {};
         visibilityHandler = {};
-        musicFontAssetLookup = {};
     }
     void Startup(const char* stage){
         diag::Log("webview-startup",std::string(stage)+" elapsedMs="+std::to_string(GetTickCount64()-startupAt));
@@ -437,13 +335,10 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     }
     void SetDropZone(ui::PageCommand command) {
         wallpaperDropZoneLocal = command == ui::PageCommand::WallpaperDropZoneLocal;
-        musicDropZoneLocal = command == ui::PageCommand::MusicDropZone;
     }
-    void QueueDrop(ICoreWebView2WebMessageReceivedEventArgs* args, bool music) {
-        const bool enabled = music ? musicDropZoneLocal : wallpaperDropZoneLocal;
-        const bool available = music ? static_cast<bool>(musicDropHandler) : static_cast<bool>(wallpaperDropHandler);
-        auto& drops = music ? musicDrops : wallpaperDrops;
-        if (!enabled || !available || drops.size() >= 4) return;
+    void QueueDrop(ICoreWebView2WebMessageReceivedEventArgs* args) {
+        auto& drops = wallpaperDrops;
+        if (!wallpaperDropZoneLocal || !wallpaperDropHandler || drops.size() >= 4) return;
         ComPtr<ICoreWebView2WebMessageReceivedEventArgs2> extended;
         if (FAILED(args->QueryInterface(InterfaceId(kMessageArgs2Id),reinterpret_cast<void**>(extended.Put())))) return;
         ComPtr<ICoreWebView2ObjectCollectionView> objects;
@@ -466,8 +361,7 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
             if (!std::filesystem::path(paths.back()).is_absolute()) return;
         }
         drops.push_back(std::move(paths));
-        const auto message = music ? kMusicDropMessage : kWallpaperDropMessage;
-        if (!PostMessageW(hwnd,message,0,0)) drops.pop_back();
+        if (!PostMessageW(hwnd,kWallpaperDropMessage,0,0)) drops.pop_back();
     }
     void Command(ui::PageCommand command) {
         if (closing || command == ui::PageCommand::Invalid) return;
@@ -478,10 +372,8 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
         case C::Close: PostMessageW(hwnd, WM_CLOSE, 0, 0); return;
         case C::Drag: if (!fullscreen) PostMessageW(hwnd, kDragMessage, 0, 0); return;
         case C::WallpaperDropZoneLocal:
-        case C::MusicDropZone:
         case C::WallpaperDropZoneNone: SetDropZone(command); return;
         case C::WallpaperDropFiles: return;
-        case C::MusicDropFiles: return;
         case C::Ready:
             if(ready)return;
             ready = true; lifecycle.OnReady(); KillTimer(hwnd, kStartupTimeout); InvalidateRect(hwnd,nullptr,TRUE); NotifyWindow(); break;
@@ -504,36 +396,6 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
             view->ExecuteScript(script.c_str(),nullptr);
         }
     }
-    HRESULT FontResponse(ICoreWebView2WebResourceRequestedEventArgs* args, IStream* stream,
-        const wchar_t* type = L"application/octet-stream") {
-        ComPtr<ICoreWebView2WebResourceResponse> response;
-        const auto headers = std::wstring(L"Access-Control-Allow-Origin: https://lume.local\r\n"
-            L"Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nContent-Type: ") + type;
-        const auto hr = environment->CreateWebResourceResponse(stream, stream ? 200 : 404,
-            stream ? L"OK" : L"Not Found", headers.c_str(), response.Put());
-        return FAILED(hr) ? hr : args->put_Response(response.Get());
-    }
-    HRESULT ReadFontResource(ICoreWebView2WebResourceRequestedEventArgs* args) {
-        // Install a denial before callbacks/allocations: failure must not fall through.
-        auto hr = FontResponse(args, nullptr);
-        if (FAILED(hr)) return hr;
-        try {
-            ComPtr<ICoreWebView2WebResourceRequest> request;
-            TaskString uri, method;
-            if (FAILED(args->get_Request(request.Put())) || !request ||
-                FAILED(request->get_Uri(&uri.value)) || !uri.value ||
-                FAILED(request->get_Method(&method.value)) || !method.value ||
-                std::wstring_view(method.value) != L"GET") return S_OK;
-            std::wstring_view filename;
-            const auto type = MusicFontType(uri.value, filename);
-            if (!type || !musicFontAssetLookup || musicFontDirectory.empty()) return S_OK;
-            const auto expected = musicFontAssetLookup(filename);
-            if (closing) return S_OK;
-            auto stream = ReadMusicFont(musicFontDirectory, filename, expected);
-            if (stream) hr = FontResponse(args, stream.Get(), type);
-        } catch (...) { return S_OK; }
-        return hr;
-    }
     void AttachController(ICoreWebView2Controller* created) {
         if (closing) { if (created) created->Close(); return; }
         controller.CopyFrom(created);
@@ -552,21 +414,6 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
                 wallpaperMediaDirectory.c_str(),COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY_CORS);
         }
         if (FAILED(hr)) { Fail(L"无法加载本地界面资源", hr); return; }
-        const auto fontWeak = weak_from_this();
-        auto fontResource = Handler<ICoreWebView2WebResourceRequestedEventHandler,
-            ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs*>(
-            L"{ab00b74c-15f1-4646-80e8-e76341d25d71}",
-            [fontWeak](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* args) {
-                const auto self = fontWeak.lock();
-                return self && !self->closing ? self->ReadFontResource(args) : E_ABORT;
-            });
-        hr = view->add_WebResourceRequested(fontResource.Get(), &fontResourceToken);
-        if (SUCCEEDED(hr)) {
-            fontResourceRegistered = true;
-            hr = view->AddWebResourceRequestedFilter(kMusicFontFilter, COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
-            fontFilterRegistered = SUCCEEDED(hr);
-        }
-        if (FAILED(hr)) { Fail(L"Unable to initialize font resource boundary", hr); return; }
         ComPtr<ICoreWebView2Settings> settings;
         if (SUCCEEDED(view->get_Settings(settings.Put()))) {
             settings->put_AreDevToolsEnabled(FALSE);
@@ -607,11 +454,9 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
                     // WebView2 forbids modal loops inside an event callback.
                     // Finish the COM event before dispatching any native command.
                     if(command==ui::PageCommand::WallpaperDropZoneLocal ||
-                        command==ui::PageCommand::MusicDropZone ||
                         command==ui::PageCommand::WallpaperDropZoneNone)
                         self->SetDropZone(command);
-                    else if(command==ui::PageCommand::WallpaperDropFiles)self->QueueDrop(args,false);
-                    else if(command==ui::PageCommand::MusicDropFiles)self->QueueDrop(args,true);
+                    else if(command==ui::PageCommand::WallpaperDropFiles)self->QueueDrop(args);
                     else if(command!=ui::PageCommand::Invalid)PostMessageW(self->hwnd,kPageCommandMessage,static_cast<WPARAM>(command),0);
                     else {
                         bool handled=false;
@@ -781,13 +626,6 @@ LRESULT CALLBACK WebViewPageWindow::WindowProc(HWND hwnd, UINT message, WPARAM w
         if (callback) callback(std::move(paths));
         return 0;
     }
-    case kMusicDropMessage: {
-        if (state->closing || state->musicDrops.empty()) return 0;
-        auto paths=std::move(state->musicDrops.front());state->musicDrops.pop_front();
-        const auto callback=state->musicDropHandler;
-        if (callback) callback(std::move(paths));
-        return 0;
-    }
     case kApplicationCommandMessage: {
         if(state->closing||state->applicationCommands.empty())return 0;
         const auto keepAlive=state->shared_from_this();
@@ -846,10 +684,7 @@ int WebViewPageWindow::Run(HINSTANCE instance,CommandHandler handler,bool verifi
     state_ = std::make_shared<State>(); state_->handler = std::move(handler); state_->verification = verification;
     state_->wallpaperHandler=wallpaperHandler_;
     state_->wallpaperDropHandler=wallpaperDropHandler_;
-    state_->musicDropHandler=musicDropHandler_;
     state_->wallpaperMediaDirectory=wallpaperMediaDirectory_;
-    state_->musicFontDirectory=musicFontDirectory_;
-    state_->musicFontAssetLookup=musicFontAssetLookup_;
     state_->applicationHandler=applicationHandler_;
     state_->visibilityHandler=visibilityHandler_;
     if(verification) {
@@ -927,13 +762,6 @@ void WebViewPageWindow::ConfigureWallpaper(WallpaperHandler handler,std::wstring
     wallpaperHandler_=std::move(handler);
     wallpaperMediaDirectory_=std::move(mediaDirectory);
     wallpaperDropHandler_=std::move(dropHandler);
-}
-void WebViewPageWindow::ConfigureMusicDrop(MusicDropHandler handler) {
-    musicDropHandler_=std::move(handler);
-}
-void WebViewPageWindow::ConfigureMusicFonts(std::wstring fontDirectory, MusicFontAssetLookup lookup) {
-    musicFontDirectory_=std::move(fontDirectory);
-    musicFontAssetLookup_=std::move(lookup);
 }
 void WebViewPageWindow::ConfigureApplicationCommands(ApplicationCommandHandler handler) {
     applicationHandler_=std::move(handler);

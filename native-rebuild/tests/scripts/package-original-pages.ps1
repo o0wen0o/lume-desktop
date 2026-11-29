@@ -1,8 +1,6 @@
 ﻿param(
     [switch]$IncludeWallpaperValidationRuntime,
     [string]$WallpaperRuntimeRoot = '',
-    [string]$MusicRuntimeRoot = '',
-    [switch]$BundledMusicRuntime = $true,
     [switch]$WallpaperValidationOnly,
     [switch]$AllowDirtySource,
     [ValidateSet('Quick', 'Incremental', 'Full')][string]$VerificationMode = 'Incremental',
@@ -180,17 +178,8 @@ if (-not $WallpaperValidationOnly) {
 }
 Complete-PackagePhase 'interactive-animation-build'
 $licenseRoot = Join-Path $repoRoot 'native-rebuild\licenses'
-$licenses = @('dr-flac-LICENSE.txt', 'dr-flac-SOURCES.md', 'lunar-javascript-LICENSE.txt', 'lunar-javascript-SOURCES.md', 'nlohmann-json-LICENSE.txt', 'nlohmann-json-SOURCES.md',
+$licenses = @('lunar-javascript-LICENSE.txt', 'lunar-javascript-SOURCES.md', 'nlohmann-json-LICENSE.txt', 'nlohmann-json-SOURCES.md',
   'opencc-data-LICENSE.txt', 'opencc-data-SOURCES.md', 'opencc-js-LICENSE.txt', 'opencc-js-THIRD_PARTY_LICENSES.md')
-$musicOnlineNotices = [ordered]@{
-    'ONLINE_PROVENANCE.md' = 'native-rebuild/platform/windows/music_providers/ONLINE_PROVENANCE.md'
-    'Folia-AGPL-3.0.txt' = 'native-rebuild/ui/music-visualizers/vendor/licenses/Folia-AGPL-3.0.txt'
-    'Folia-NOTICE.md' = 'native-rebuild/ui/music-visualizers/vendor/licenses/Folia-NOTICE.md'
-    'FOLIA-PLAYBACK-SOURCES.md' = 'native-rebuild/platform/windows/music_providers/FOLIA-PLAYBACK-SOURCES.md'
-    'NETEASE-API-LICENSE.txt' = 'native-rebuild/platform/windows/music_providers/NETEASE-API-LICENSE.txt'
-    'miniz-LICENSE.txt' = 'native-rebuild/vendor/miniz/LICENSE'
-    'miniz-SOURCES.md' = 'native-rebuild/vendor/miniz/SOURCES.md'
-}
 $settingsAccountProbes = @(
   'lume-todo-sheet-native-test', 'lume-control-center-native-test',
   'lume-ui-integrity-test',
@@ -228,27 +217,12 @@ $settingsAccountProbes = @(
   'lume-account-rotation-test', 'lume-account-background-test', 'lume-account-engagement-test',
   'lume-shell-activation-test', 'lume-webview-application-commands-test', 'lume-desktop-settings-account-test',
   'lume-material-capture-permission-test', 'lume-material-capture-permission-session-test',
-  'lume-desktop-service-lifecycle-test', 'lume-music-library-coordinator-test',
-  'lume-island-media-adapter-test', 'lume-diagnostic-job-session-test',
-  'lume-notes-material-selection-test', 'lume-music-material-menu-test',
-  'lume-desktop-island-notifications-test', 'lume-island-notification-audio-test', 'lume-external-lyrics-test'
+  'lume-desktop-service-lifecycle-test',
+  'lume-diagnostic-job-session-test',
+  'lume-notes-material-selection-test',
+  'lume-desktop-island-notifications-test', 'lume-island-notification-audio-test'
 )
 $installerProbes = @('lume-installer-shutdown-test')
-$musicProbes = @(
-  'lume-music-model-test',
-  'lume-music-local-files-test', 'lume-music-host-protocol-test', 'lume-music-host-runtime-test',
-  'lume-music-audio-engine-test', 'lume-music-http-stream-test', 'lume-music-host-client-test', 'lume-music-host-integration-test',
-  'lume-music-session-test', 'lume-music-lyrics-test', 'lume-music-preferences-test',
-  'lume-desktop-music-preferences-test', 'lume-music-background-session-test',
-  'lume-music-auth-account-test', 'lume-music-auth-http-test', 'lume-music-auth-credentials-test',
-  'lume-music-auth-netease_account-test', 'lume-music-auth-qq_account-test', 'lume-music-auth-kugou_account-test',
-  'lume-desktop-music-account-test', 'lume-music-system-fonts-test',
-  'lume-music-font-assets-test', 'lume-music-webview-resources-test',
-  'lume-music-library-test', 'lume-music-library_session-test', 'lume-music-library_worker-test',
-  'lume-music-library_protocol-test', 'lume-music-metadata-test', 'lume-desktop-music-library-test',
-  'lume-music-online_lyrics-test', 'lume-music-online_provider-test', 'lume-music-online_session-test',
-  'lume-music-provider_credential_lease-test', 'lume-music-desktop_controls-test', 'lume-music-desktop_session-test'
-)
 $updateProbes = @(
   'lume-application-settings-update-observer-test', 'lume-application-settings-installer-test', 'lume-update-notification-policy-test',
   'lume-update-notification-session-test', 'lume-update-presenter-test', 'lume-desktop-update-notification-test'
@@ -272,16 +246,11 @@ $acceptanceProbes = @(
 foreach ($name in $licenses) {
     if (-not (Test-Path -LiteralPath (Join-Path $licenseRoot $name) -PathType Leaf)) { throw "Missing license: $name" }
 }
-foreach ($relative in $musicOnlineNotices.Values) {
-    if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $relative) -PathType Leaf)) {
-        throw "Missing native music online provenance or license: $relative"
-    }
-}
 $probeManifestPath = Join-Path $releaseRoot 'acceptance-probes-Release.json'
 $probeManifest = Get-Content -LiteralPath $probeManifestPath -Raw | ConvertFrom-Json
 Copy-Item -LiteralPath $probeManifestPath -Destination (Join-Path $packageRoot 'acceptance-probes-Release.json')
 $probeSources = @{}
-foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + $settingsAccountProbes + $installerProbes + $updateProbes + $acceptanceProbes + $musicProbes)) {
+foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + $settingsAccountProbes + $installerProbes + $updateProbes + $acceptanceProbes)) {
     if ($name -eq 'minimize-runtime-test32') {
         if ($WallpaperValidationOnly) { continue }
         $source = Join-Path $animationTools 'minimize-runtime-test32.exe'
@@ -308,48 +277,13 @@ foreach ($entry in (Get-Content -LiteralPath (Join-Path $packageRoot 'acceptance
     $probeHashes[$entry.target] = $entry.sha256
 }
 New-Item -ItemType Directory -Force -Path $stage, $outputRoot, $extractRoot, (Split-Path $output -Parent) | Out-Null
-$products = @('LumeLauncher.exe', 'LumeShell.exe', 'LumeMusicHost.exe', 'LumeIconHost.exe', 'LumeGlass.dll', 'LumeGlass.NOTICE',
+$products = @('LumeLauncher.exe', 'LumeShell.exe', 'LumeIconHost.exe', 'LumeGlass.dll', 'LumeGlass.NOTICE',
   'WebView2Loader.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt',
   'LumeMinimizeHost32.exe', 'LumeMinimizeHost64.exe', 'LumeMinimizeHook32.dll', 'LumeMinimizeHook64.dll',
   'LumeMinimize.NOTICE.md', 'LumeMinimize.SOURCES.md')
 foreach ($name in $products) {
     Copy-Item -LiteralPath (Join-Path $releaseRoot $name) -Destination (Join-Path $stage $name)
 }
-$musicRuntimeSource = Join-Path $repoRoot 'native-rebuild\music-runtime'
-$musicRuntimeStage = Join-Path $stage 'music-runtime'
-$musicRuntimeVerifier = Join-Path $repoRoot 'native-rebuild\tools\verify-folia-runtime.cjs'
-$musicRuntimeNode = (Get-Command node.exe -ErrorAction Stop).Source
-if ($MusicRuntimeRoot) {
-    $MusicRuntimeRoot = (Resolve-Path -LiteralPath $MusicRuntimeRoot).Path
-    # Validate both all payload bytes and the current source/bundle inputs before
-    # reusing a stage; a matching version string alone cannot authorize reuse.
-    & $musicRuntimeNode $musicRuntimeVerifier $musicRuntimeSource $MusicRuntimeRoot *> (Join-Path $packageRoot 'music-runtime-reuse-verification.json')
-    if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath (Join-Path $packageRoot 'music-runtime-reuse-verification.json') -Tail 25; throw 'Reused music runtime is stale or invalid.' }
-} else {
-    $MusicRuntimeRoot = Join-Path $packageRoot 'music-runtime-stage'
-    & (Join-Path $repoRoot 'native-rebuild\tools\build-folia-runtime.ps1') -Destination $MusicRuntimeRoot `
-        -NodePath $musicRuntimeNode -LogDirectory (Join-Path $packageRoot 'music-runtime-build')
-}
-& $musicRuntimeNode $musicRuntimeVerifier $musicRuntimeSource $MusicRuntimeRoot *> (Join-Path $packageRoot 'music-runtime-verification.json')
-if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath (Join-Path $packageRoot 'music-runtime-verification.json') -Tail 25; throw 'Staged music runtime verification failed.' }
-$musicRuntimeVerification = Get-Content -LiteralPath (Join-Path $packageRoot 'music-runtime-verification.json') -Raw | ConvertFrom-Json
-$musicRuntimeOutput = if ($BundledMusicRuntime) { Join-Path $packageRoot 'music-runtime-download' } else { $OutputDirectory }
-$musicRuntimeDownload = & (Join-Path $repoRoot 'native-rebuild\tools\package-folia-runtime.ps1') `
-    -RuntimeRoot $MusicRuntimeRoot -OutputDirectory $musicRuntimeOutput -NodePath $musicRuntimeNode
-Copy-Item -LiteralPath $musicRuntimeDownload.descriptorPath -Destination (Join-Path $stage 'music-runtime.json')
-if ($BundledMusicRuntime) {
-    Copy-Item -LiteralPath $MusicRuntimeRoot -Destination $musicRuntimeStage -Recurse
-    & $musicRuntimeNode $musicRuntimeVerifier $musicRuntimeSource $musicRuntimeStage (Join-Path $stage 'music-runtime.json') *> (Join-Path $packageRoot 'music-runtime-bundled-verification.json')
-    if ($LASTEXITCODE -ne 0) { throw 'Bundled music runtime copy verification failed.' }
-    $musicRuntimeMode = 'bundled'
-    $musicRuntimeDeliveryNote = '安装包已包含在线音乐运行环境。'
-    $musicRuntimeDownloadBytes = 0
-} else {
-    $musicRuntimeMode = 'first-use-download'
-    $musicRuntimeDeliveryNote = '在线音乐运行环境将在首次使用时下载一次。'
-    $musicRuntimeDownloadBytes = $musicRuntimeDownload.size
-}
-$musicRuntimeDownload | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $packageRoot 'music-runtime-download-artifact.json') -Encoding utf8
 $notificationIdentityRoot = Join-Path $releaseRoot 'notification-identity'
 $notificationIdentityEnabled = Select-String -LiteralPath (Join-Path $releaseRoot 'CMakeCache.txt') -Pattern '^LUME_NOTIFICATION_IDENTITY:BOOL=ON$' -Quiet
 $notificationIdentityMode = 'metadata-only-not-user-ready'
@@ -522,17 +456,9 @@ Copy-Item -LiteralPath (Join-Path $repoRoot 'native-rebuild\platform\windows\wid
 Copy-Item -LiteralPath (Join-Path $repoRoot 'native-rebuild\platform\windows\widget_ui\SOURCES.md') -Destination (Join-Path $stage 'WidgetUI-SOURCES.md')
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'licenses') | Out-Null
 foreach ($name in $licenses) { Copy-Item -LiteralPath (Join-Path $licenseRoot $name) -Destination (Join-Path $stage ('licenses/' + $name)) }
-$musicOnlineNoticeRoot = Join-Path $stage 'licenses/music-online'
-New-Item -ItemType Directory -Force -Path $musicOnlineNoticeRoot | Out-Null
-foreach ($entry in $musicOnlineNotices.GetEnumerator()) {
-    Copy-Item -LiteralPath (Join-Path $repoRoot $entry.Value) -Destination (Join-Path $musicOnlineNoticeRoot $entry.Key)
-}
 Copy-Item -LiteralPath (Join-Path $repoRoot 'native-rebuild\packaging\AcceptanceNotes-seven-features.txt') -Destination (Join-Path $stage 'AcceptanceNotes.txt')
 Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value ("`r`nSource: " + $sourceDescription) -Encoding utf8
 Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value ("notification-identity=" + $notificationIdentityMode) -Encoding utf8
-Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value ("music-runtime=folia-four-platforms; inventory-sha256=" + $musicRuntimeVerification.inventorySha256) -Encoding utf8
-Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value ("music-runtime-delivery=" + $musicRuntimeMode + "; download-bytes=" + $musicRuntimeDownloadBytes) -Encoding utf8
-Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value $musicRuntimeDeliveryNote -Encoding utf8
 if ($codeSigningEnabled) {
     Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value ("code-signing=selected-certificate; publisher=" + $codeSigningContext.Subject) -Encoding utf8
 }
@@ -545,14 +471,8 @@ if ($notificationIdentityPackageHash) {
 if ($WallpaperValidationOnly) {
     Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value @"
 
-本包为音乐、设置、账号和壁纸本机验收模式。校验模式：$VerificationMode。每包重新检查完整解包、所有载荷哈希、播放器、WebView2 首屏/关闭、安装退出与真实磨砂和桌面层级；其他隔离回归可复用 24 小时内相同测试程序、运行依赖和环境的成功记录，具体执行/复用列表见打包记录 probe-results.json。Full 模式重新执行全部回归。
+本包为设置、账号和壁纸本机验收模式。校验模式：$VerificationMode。每包重新检查完整解包、所有载荷哈希、WebView2 首屏/关闭、安装退出与真实磨砂和桌面层级；其他隔离回归可复用 24 小时内相同测试程序、运行依赖和环境的成功记录，具体执行/复用列表见打包记录 probe-results.json。Full 模式重新执行全部回归。
 依赖当前桌面焦点、鼠标位置或系统窗口时序的组件交互探针本轮未执行，不能据此判断全部组件验收通过。
-音乐采用固定 Folia 版本的网易云、QQ音乐、酷狗和汽水四个平台链路；原生界面/音频继续保留，协议运行时按需启动。运行时全部文件、生产依赖、来源和源码新鲜度已校验；真实账号登录、订阅歌曲、联网读写和播放仍待用户验收。
-新增本地库、元数据/封面、队列恢复、音量/静音、真实音频分析，以及默认隐藏的原生桌面音乐组件和系统媒体控制。
-桌面音乐包探针仅离屏或verification，不显示实际组件、不注册SMTC；在线包探针使用假传输，不执行匿名或真实账号联网探测。
-本地图片缩略图及已授权当前目录条目的LUMEWP01到LUMEWP02转换已实现；旧库自动发现/清单导入、视频缩略图仍未完成。包内背景测试未传历史夹具，旧密文迁移专项跳过。
-系统/导入字体、独立背景图库与原版底栏玻璃保留；Folia歌词协议已接入，真实歌词覆盖、T11歌词偏移UI、完整设置差异、最终视觉签收和整进程内存对比仍待验收。
-在线原生协议来源和相关许可见licenses/music-online；携带文本不代表正式发行许可审查已经完成。
 "@ -Encoding utf8
 }
 $iss = Join-Path $repoRoot 'native-rebuild\packaging\LumeSetup.iss'
@@ -722,9 +642,6 @@ $acceptanceRuns = @($settingsAccountProbes | ForEach-Object {
     [pscustomobject]@{name=$_; mode=$(if($_ -eq 'lume-wallpaper-session-test'){'download-admission-only'}
         elseif($_ -eq 'lume-mpv-process-controller-test'){'startup-visibility-only'}else{''})}
 })
-# Keep online probes on fake transports, desktop controls offscreen, and desktop
-# composition in verification mode. Live/SMTC smoke switches are never automatic.
-$acceptanceRuns += @($musicProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
 $acceptanceRuns += @($installerProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
 $acceptanceRuns += @($updateProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
 $acceptanceRuns += [pscustomobject]@{name='lume-update-presenter-test'; mode='real-material'}
@@ -789,8 +706,7 @@ foreach ($run in $acceptanceRuns) {
         'lume-application-tray-menu-test',
         'lume-dynamic-island-test',
         'lume-island-notification-audio-test',
-        'lume-external-lyrics-test',
-        'lume-widget-layer-stress-test', 'lume-music-system-fonts-test',
+        'lume-widget-layer-stress-test',
         'lume-taskbar-payload-test', 'lume-taskbar-frameworks-test',
         'lume-taskbar-controller-test', 'lume-taskbar-visibility-test', 'lume-taskbar-port-test',
         'lume-taskbar-store-test', 'lume-taskbar-session-test',
@@ -836,10 +752,6 @@ foreach ($run in $acceptanceRuns) {
         '"' + $extractedShutdownHelper + '"'
     } elseif ($name -eq 'lume-island-notification-audio-test') {
         '"' + (Join-Path $extractRoot '{app}\ui\assets\notifications\off-work-squidward.wav') + '"'
-    } elseif ($name -eq 'lume-music-host-integration-test') {
-        '"' + (Join-Path $extractRoot '{app}\LumeMusicHost.exe') + '"'
-    } elseif ($name -eq 'lume-music-desktop_controls-test') {
-        '"' + (Join-Path $packageRoot 'music-desktop-artifacts') + '"'
     } elseif ($name -eq 'lume-update-notification-session-test' -or $name -eq 'lume-desktop-update-notification-test') {
         '"' + (Join-Path $packageRoot ($name + '-fixtures')) + '"'
     } else { '' }
@@ -926,24 +838,6 @@ $verificationLines = @(
     'wallpaper-runtime=validation-only; formal-release-provenance-pending',
     'clean-path-wallpaper-runtime-version-probe=pass'
     'clean-path-settings-account-isolated-and-lifecycle=pass'
-    'clean-path-music-model-local-lyrics-session-host=pass'
-    'clean-path-music-library-metadata-worker-protocol-and-persistence=pass'
-    'clean-path-music-online-provider-lyrics-session-credential-lease=pass; fake-transports'
-    'clean-path-music-desktop-controls-and-session=pass; offscreen-or-verification; no-widget-show-or-smtc-registration'
-    'clean-path-desktop-music-library-manager-close-reopen=pass; real-webview-fake-audio-verification'
-    'music-online-provenance-and-license-payload-hashes=pass; licenses/music-online'
-    ("music-runtime=folia-four-platforms; files=" + $musicRuntimeVerification.files + "; packages=" + $musicRuntimeVerification.packages + "; source-files=" + $musicRuntimeVerification.sourceFiles)
-    ("music-runtime-inventory-sha256=" + $musicRuntimeVerification.inventorySha256)
-    ("music-runtime-delivery=" + $musicRuntimeMode + "; archive-bytes=" + $musicRuntimeDownload.size)
-    ("music-runtime-download-sha256=" + $musicRuntimeDownload.sha256)
-    'music-runtime-archive-payload-and-current-source-inventory=pass; every ZIP entry hash verified'
-    'music-runtime-descriptor-payload-hash=pass; included in complete installer extraction verification'
-    if ($BundledMusicRuntime) { 'music-runtime-download-availability=not-required-bundled' }
-    else { 'music-runtime-download-availability=pending-separate-upload-verification' }
-    'music-background-legacy-conversion=not-run; historical-fixture-not-supplied'
-    'music-real-provider-authorization-network-mutations-and-playback=pending-user-verification'
-    'music-provider-lyrics=folia-protocols; real-account-coverage-and-t11-offset-ui=pending'
-    'music-visual-video-settings-parity-and-process-memory-ab=pending'
     'clean-path-installer-shutdown-and-helper-hash=pass'
     'clean-path-update-observer-policy-schedule-hidden-shell=pass'
     'clean-path-update-presenter-fallback-and-real-material=pass'
@@ -973,7 +867,7 @@ if ($WallpaperValidationOnly) {
         'clean-path-animation-x86-and-x64-cross-process-fixtures=pass'
     )
 }
-$verificationLines += 'scope=music-settings-account-wallpaper-validation-package; calendar-and-todo-local-only; live-system-matrix-see-acceptance-notes'
+$verificationLines += 'scope=settings-account-wallpaper-validation-package; calendar-and-todo-local-only; live-system-matrix-see-acceptance-notes'
 $verificationLines | Set-Content -LiteralPath (Join-Path $packageRoot ($outputName + '.sha256.txt')) -Encoding utf8
 Complete-PackagePhase 'delivery'
 [ordered]@{totalSeconds=[math]::Round($totalWatch.Elapsed.TotalSeconds, 3); phases=@($phaseTimings.ToArray());

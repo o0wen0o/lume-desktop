@@ -6,25 +6,20 @@ const groups=[
   {selector:'.application-settings__nav',items:'button[data-settings-section]',selected:'.active',name:'application-navigation',duration:230},
   {selector:'.island-appearance__segments',items:'button',selected:'[aria-pressed="true"]',name:'island-segment',duration:210},
   {selector:'.island-home__preview-stage-modes',items:'button',selected:'[aria-pressed="true"]',name:'island-preview',duration:210},
-  {selector:'.MusicSidebar',items:'.MusicNavItem',selected:'.is-active',name:'music-navigation',duration:230},
-  {selector:'.MusicPanelTabs',items:'button',selected:'[aria-pressed="true"]',name:'music-panel',duration:200},
-  {selector:'.MusicRailTabs',items:'button',selected:'[aria-selected="true"]',name:'music-rail',duration:200},
-  {selector:'.MusicPlaylistTabs',items:'button[data-music-playlist-group]',selected:'[aria-pressed="true"]',name:'music-playlist',line:true,duration:190},
 ];
 const groupSelector=groups.map(group=>group.selector).join(',');
 const menuSelector='.setting-select-options,.wallpaper-select-menu,.lume-titlebar__account-menu,'+
-  '.wallpaper-detail-target-menu,.MusicVisualizerMenu,.MusicBackgroundSourceMenu,.MusicAudioQualityMenu,.MusicVolumePopover';
-const selectionKeys=['view','tab','settingsSection','value','islandShape','islandScreen','islandExpansion','islandPreviewMode',
-  'musicNav','musicPanelTab','musicRailTab','musicPlaylistGroup'];
+  '.wallpaper-detail-target-menu';
+const selectionKeys=['view','tab','settingsSection','value','islandShape','islandScreen','islandExpansion','islandPreviewMode'];
 const easing='cubic-bezier(.2,.8,.2,1)';
 const identity=(item,index)=>selectionKeys.map(key=>item.dataset[key]).find(value=>value!==undefined)??(item.id||String(index));
 const visible=element=>element.isConnected&&element.getBoundingClientRect().width>0&&element.getBoundingClientRect().height>0;
-function relativeBox(element,group,line=false){
+function relativeBox(element,group){
   const box=element.getBoundingClientRect(),parent=group.getBoundingClientRect();
   const sx=parent.width/group.offsetWidth||1,sy=parent.height/group.offsetHeight||1;
   const x=(box.left-parent.left)/sx+group.scrollLeft-group.clientLeft;
   const y=(box.top-parent.top)/sy+group.scrollTop-group.clientTop;
-  return {x,y:line?y+box.height/sy-1:y,width:box.width/sx,height:line?1:box.height/sy};
+  return {x,y,width:box.width/sx,height:box.height/sy};
 }
 const frame=box=>({transform:`translate(${box.x}px,${box.y}px)`,width:`${box.width}px`,height:`${box.height}px`});
 const distance=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y)+Math.abs(a.width-b.width)+Math.abs(a.height-b.height);
@@ -61,19 +56,19 @@ export function mountInteractionMotion(root){
       const scope=group.closest('[data-settings-scope]')?.dataset.settingsScope||'';
       const key=[scope,spec.name,group.getAttribute('aria-labelledby')||index].join(':');
       live.add(key);
-      const selectedId=identity(selected,items.indexOf(selected)),next=relativeBox(selected,group,spec.line);
+      const selectedId=identity(selected,items.indexOf(selected)),next=relativeBox(selected,group);
       let state=states.get(key),from=state?.box,changed=!!state&&state.selected!==selectedId;
       if(state?.group===group&&state.animation)from=relativeBox(state.indicator,group);
       if(state?.group!==group||!state.indicator.isConnected){
         if(state)releaseGroup(state);
         const paint=window.getComputedStyle((spec.paint&&group.querySelector(spec.paint))||selected);
         const indicator=document.createElement('span');indicator.dataset.lumeMotionIndicator='';indicator.setAttribute('aria-hidden','true');
-        Object.assign(indicator.style,{background:spec.line?paint.borderBottomColor:paint.backgroundColor,
-          borderRadius:spec.line?'1px':paint.borderRadius,boxShadow:spec.line?'none':paint.boxShadow,
+        Object.assign(indicator.style,{background:paint.backgroundColor,
+          borderRadius:paint.borderRadius,boxShadow:paint.boxShadow,
           border:spec.paint?`${paint.borderTopWidth} solid ${paint.borderTopColor}`:'none'});
         state={group,indicator,selected:selectedId,box:next,animation:null};states.set(key,state);
         group.toggleAttribute('data-lume-motion-static',window.getComputedStyle(group).position==='static');
-        group.append(indicator);group.dataset.lumeMotionGroup=spec.line?'underline':'fill';
+        group.append(indicator);group.dataset.lumeMotionGroup='fill';
       }
       items.forEach(item=>{
         item.setAttribute('data-lume-motion-item','');item.toggleAttribute('data-lume-motion-selected',item===selected);
@@ -142,7 +137,7 @@ export function mountInteractionMotion(root){
   const observer=new window.MutationObserver(records=>{
     if(records.some(record=>record.type==='attributes'?
       record.oldValue!==record.target.getAttribute(record.attributeName)&&
-        (record.target.matches(menuSelector+',.application-settings,.MusicRoot,.settings')||!!record.target.closest(groupSelector)):
+        (record.target.matches(menuSelector+',.application-settings,.settings')||!!record.target.closest(groupSelector)):
       [...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&!node.hasAttribute('data-lume-motion-indicator')&&
         (record.target.closest(groupSelector)||node.matches(groupSelector+','+menuSelector)||node.querySelector(groupSelector+','+menuSelector)))))schedule();
   });

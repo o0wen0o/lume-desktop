@@ -6,8 +6,7 @@
    feature may keep local custom properties only when it switches them by
    context (for example notes material).
 
-   Not covered on purpose: reference.css, music*.css and music-visualizers/,
-   whose values are pinned to the original music UI by parity tests. */
+   Not covered on purpose: reference.css, which keeps the original values. */
 :root {
   /* No color-scheme here: a page that sets it changes its canvas backdrop,
      which makes transparent material pages (notes) opaque. */

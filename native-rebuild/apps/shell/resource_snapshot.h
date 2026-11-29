@@ -17,7 +17,6 @@ enum class ResourceRole {
     WebViewGpu,
     WebViewUtility,
     WebViewCrashpad,
-    MusicHost,
     Wallpaper,
     Other,
 };
@@ -55,7 +54,6 @@ struct ResourceSnapshot {
     FILETIME sampledAt{};
     ResourceGroup shell;
     ResourceGroup webview;
-    ResourceGroup music;
     ResourceGroup gpu;
     ResourceGroup wallpaper;
     ResourceGroup nonWallpaper;

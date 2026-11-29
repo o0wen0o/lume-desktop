@@ -52,7 +52,7 @@ inline constexpr wchar_t GlassSurfaceClass[] = L"LumeSharedMaterialSurfaceV1";
 // unchanged from before they were collected here.
 // Posted by a second LumeShell to the running tray window: open the manager.
 inline constexpr UINT TrayOpenMessage = WM_APP + 42;
-// Posted to the shell's UI thread (no window): drain queued music work.
+// Posted to the shell's UI thread (no window): drain queued work.
 inline constexpr UINT ShellWakeMessage = WM_APP + 43;
 // Ask a material worker to recheck its current owner and desktop companions.
 inline constexpr UINT GlassRestackMessage = WM_APP + 1;

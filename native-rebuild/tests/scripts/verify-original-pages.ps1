@@ -43,7 +43,7 @@ foreach ($feature in @('weather','almanac','performance','organizer','desktop_ic
     $report.Add("pass=$feature-core-module-boundary")
 }
 $report.Add('visual-and-resource-gates=run separate fixed-source screenshot comparisons and process-tree DXGI resource matrix; this script does not replace those gates')
-$report.Add('remaining=reminder-notification-glass,Inside-Dream-audio-spectrum,wallpaper-services,music,legacy-data-import,full-hardware-DPI-and-Explorer-matrix,long-run-whole-product-resource-acceptance,installation-upgrade-uninstall')
+$report.Add('remaining=reminder-notification-glass,Inside-Dream-audio-spectrum,wallpaper-services,legacy-data-import,full-hardware-DPI-and-Explorer-matrix,long-run-whole-product-resource-acceptance,installation-upgrade-uninstall')
 $report.Add('out-of-scope=account-and-cloud-sync')
 $report | Set-Content -LiteralPath (Join-Path $verificationRoot 'original-pages.txt') -Encoding utf8
 Write-Output 'ORIGINAL_PAGES_CHECKS_PASS'

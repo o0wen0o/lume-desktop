@@ -180,11 +180,7 @@ try {
   titlebar.setLanguage('en');
   assert.equal(find('[data-account-menu-action="settings"]').textContent,'User settings');
   assert.equal(find('[data-window="maximize"]').getAttribute('aria-label'),'Fullscreen');
-  titlebar.setSurface('music');
-  assert.equal(find('[data-titlebar-music]').getAttribute('aria-label'),'Wallpaper');
-  assert.match(find('[data-titlebar-music] path').getAttribute('d'),/^M64 48H448/);
-  titlebar.setSurface('panel');
-  assert.equal(find('[data-titlebar-music]').getAttribute('aria-label'),'Music');
+  assert.equal(document.querySelector('[data-titlebar-music]'),null);
   find('[data-account-menu-action="logout"]').click();
   assert.deepEqual(commands.at(-1),['logout',{}]);
   titlebar.updateAccount(snapshot(2,{status:'signed-out',profile:null,error:'local-logout'}));

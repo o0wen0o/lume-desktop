@@ -23,7 +23,7 @@ int main(){
     const auto root=built/L"verification"/L"ui-integrity"/(std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
     const auto ui=root/L"ui",backup=root/L"ui-recovery",cache=root/L"private-cache";
     std::vector<UiIntegrityEntry> entries;
-    for(const auto name:{L"index.html",L"localization.js",L"music-collections.js",L"music-visualizers/reference/preference-protocol.js"}){
+    for(const auto name:{L"index.html",L"localization.js",L"catalog.js",L"vendor/notes-editor/editor.mjs"}){
         const auto entry=std::find_if(BuiltUiManifest().begin(),BuiltUiManifest().end(),[&](const auto& value){return value.relative==name;});
         Check(entry!=BuiltUiManifest().end(),"regression file is in the compiled manifest");entries.push_back(*entry);
         for(const auto& target:{ui,backup}){

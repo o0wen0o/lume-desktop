@@ -85,7 +85,6 @@ ResourceGroup& GroupForRole(ResourceSnapshot& snapshot, ResourceRole role) {
         case ResourceRole::WebViewGpu:
         case ResourceRole::WebViewUtility:
         case ResourceRole::WebViewCrashpad: return snapshot.webview;
-        case ResourceRole::MusicHost: return snapshot.music;
         case ResourceRole::Wallpaper: return snapshot.wallpaper;
         case ResourceRole::Other: return snapshot.nonWallpaper;
     }
@@ -162,7 +161,6 @@ ResourceRole ClassifyProcess(std::wstring_view name, std::wstring_view commandLi
     const auto executable = Lower(name);
     const auto command = Lower(commandLine);
     if (executable == L"lumeshell.exe" || executable == L"lume.exe") return ResourceRole::Shell;
-    if (executable == L"lumemusichost.exe") return ResourceRole::MusicHost;
     if (executable == L"mpv.exe") return ResourceRole::Wallpaper;
     if (executable != L"msedgewebview2.exe") return ResourceRole::Other;
     if (Contains(command, L"--type=gpu-process")) return ResourceRole::WebViewGpu;
@@ -187,7 +185,6 @@ ResourceSnapshot Aggregate(const std::vector<ProcessSample>& samples) {
     }
     Finalize(snapshot.shell);
     Finalize(snapshot.webview);
-    Finalize(snapshot.music);
     Finalize(snapshot.gpu);
     Finalize(snapshot.wallpaper);
     Finalize(snapshot.nonWallpaper);
@@ -229,7 +226,6 @@ const wchar_t* ResourceRoleName(ResourceRole role) noexcept {
         case ResourceRole::WebViewGpu: return L"WebViewGpu";
         case ResourceRole::WebViewUtility: return L"WebViewUtility";
         case ResourceRole::WebViewCrashpad: return L"WebViewCrashpad";
-        case ResourceRole::MusicHost: return L"MusicHost";
         case ResourceRole::Wallpaper: return L"Wallpaper";
         case ResourceRole::Other: return L"Other";
     }
@@ -258,7 +254,6 @@ std::wstring EncodeResourceSnapshot(const ResourceSnapshot& snapshot) {
         }},
         {"shell", GroupJson(snapshot.shell)},
         {"webview", GroupJson(snapshot.webview)},
-        {"music", GroupJson(snapshot.music)},
         {"gpu", GroupJson(snapshot.gpu)},
         {"wallpaper", GroupJson(snapshot.wallpaper)},
         {"nonWallpaper", GroupJson(snapshot.nonWallpaper)},

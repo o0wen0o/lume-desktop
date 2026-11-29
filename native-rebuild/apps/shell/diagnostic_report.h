@@ -10,7 +10,7 @@ namespace lume::shell {
 // can be found from evidence instead of a description: system, GPU, display
 // and taskbar environment, Lume's process tree, every module's current state,
 // Lume's runtime log, bounded wallpaper resource history and crash dumps, Windows' own crash records for Lume
-// processes, and the user's preference files. Account data, music accounts,
+// processes, and the user's preference files. Account data,
 // weather location and anything credential-like are never included.
 struct DiagnosticReportInput {
     std::filesystem::path dataDirectory;  // Lume's Data folder.

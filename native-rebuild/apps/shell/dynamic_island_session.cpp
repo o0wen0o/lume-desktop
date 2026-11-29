@@ -96,11 +96,11 @@ struct DynamicIslandSession::Impl {
     bool weatherRequested = false, previewActive = false;
     // True while the island shows another player's Windows media session.
     bool external = false;
-    std::atomic<bool> analysisVisible{false};
-    void RefreshAnalysisVisibility(){
+    bool contentVisible=false;
+    void RefreshContentVisibility(){
         bool visible=false;
         EachWindow([&](auto& target){visible=visible||window_layer::ContentVisible(target.Handle());});
-        analysisVisible.store(visible,std::memory_order_relaxed);
+        contentVisible=visible;
     }
     // Play/pause shows at once; players confirm a few hundred ms later. Until
     // a snapshot agrees (or 2.5 s pass) older snapshots do not flip it back.
@@ -154,7 +154,7 @@ struct DynamicIslandSession::Impl {
             value==dynamic_island::ExpandedWidget::Todos||value==dynamic_island::ExpandedWidget::Clock||
             value==dynamic_island::ExpandedWidget::System||value==dynamic_island::ExpandedWidget::Countdown;
     }
-    void StopWindows() {analysisVisible=false;mirrors.clear();window.Stop();}
+    void StopWindows() {contentVisible=false;mirrors.clear();window.Stop();}
     bool ProjectDisplay(const widget::Preferences& next,const IslandDisplay& value) {
         if(!next.enabled){StopWindows();return true;}
         if(screens.empty())return false;
@@ -178,7 +178,7 @@ struct DynamicIslandSession::Impl {
             if(!target.SetDisplay(released)||!target.Start(next,released))return false;
         }
         mirrors.resize(targets.size()-1);
-        RefreshAnalysisVisibility();
+        RefreshContentVisibility();
         return true;
     }
     void RefreshScreens() {
@@ -614,15 +614,15 @@ struct DynamicIslandSession::Impl {
         switch(action) {
         case Action::ExpansionChanged:RefreshWeather();Notify();return;
         case Action::Tick:{
-            RefreshAnalysisVisibility();
+            RefreshContentVisibility();
             PollNotifications();
             const bool focusChanged=model.Tick(Now());
             if (window_layer::balancedIdle) return;
             RefreshScreens();
             if(focusChanged)Paint();
-            if(!analysisVisible.load(std::memory_order_relaxed))return;
-            // Lume Music has priority; otherwise follow the current Windows media
-            // session every second so position, track and state stay current.
+            if(!contentVisible)return;
+            // Media pushed through Update() has priority; otherwise follow the current
+            // Windows media session every second so position, track and state stay current.
             if((model.Playback().available&&!external)||!options.externalMedia)return;
             if(auto media=options.externalMedia()) { external=true;Expect(*media);model.Update(std::move(*media)); Paint(); }
             else if(external) { external=false;model.Update({});Paint(); }
@@ -650,8 +650,7 @@ struct DynamicIslandSession::Impl {
             if(!prefs.enabled)return;
             const bool toggle=action==Action::Toggle&&model.Playback().available;
             const bool play=toggle&&!model.Playback().playing;
-            if(model.Playback().available&&!external&&options.control)options.control(action,model.Playback());
-            else if(toggle&&options.externalSetPlaying)options.externalSetPlaying(play);
+            if(toggle&&options.externalSetPlaying)options.externalSetPlaying(play);
             else if(options.externalControl)options.externalControl(action);
             if(toggle){
                 expectedPlaying=play;expectedUntil=GetTickCount64()+2500;
@@ -805,7 +804,7 @@ struct DynamicIslandSession::Impl {
     }
     void Open() {if(stopped)return;auto next=prefs;next.enabled=true;if(Commit(next))EachWindow([](auto& target){target.Expand(true);});Notify();}
     void ReleasePreview(){previewRenderer.reset();window.ReleasePreview();previewActive=false;SyncWeatherConsumer(prefs.enabled);}
-    void Shutdown() {if(stopped)return;ClearNotifications();notificationReceiver.SetWakeTarget(nullptr,0,0);notificationReceiver.Shutdown();SyncNotificationWake(false);notificationsEnabled=false;ReleasePreview();EachWindow([](auto& target){target.SetTodoSource({});});StopWindows();SyncWeatherConsumer(false);stopped=true;model.CancelFocus();options.notify={};options.control={};options.openSettings={};options.editWidget={};options.weatherActive={};}
+    void Shutdown() {if(stopped)return;ClearNotifications();notificationReceiver.SetWakeTarget(nullptr,0,0);notificationReceiver.Shutdown();SyncNotificationWake(false);notificationsEnabled=false;ReleasePreview();EachWindow([](auto& target){target.SetTodoSource({});});StopWindows();SyncWeatherConsumer(false);stopped=true;model.CancelFocus();options.notify={};options.openSettings={};options.editWidget={};options.weatherActive={};}
     ~Impl(){Shutdown();}
 };
 DynamicIslandSession::DynamicIslandSession(HINSTANCE instance,DynamicIslandSessionOptions options,settings::IFileStore* files)
@@ -823,14 +822,14 @@ void DynamicIslandSession::PollNotifications(){impl_->PollNotifications();}
 std::wstring DynamicIslandSession::State()const{return impl_->State();}
 void DynamicIslandSession::Update(dynamic_island::Media media){
     if(impl_->stopped)return;
-    // Keep a Windows media session on screen while Lume has nothing to play.
+    // Keep a Windows media session on screen while nothing is pushed here.
     if(!media.available&&impl_->external)return;
     if(media.available)impl_->external=false;
     impl_->Expect(media);
     const auto old=impl_->model.Playback();impl_->model.Update(std::move(media));
     const auto& next=impl_->model.Playback();
     if(old.session!=next.session||old.id!=next.id||old.artwork!=next.artwork||old.title!=next.title||old.artist!=next.artist||
-       old.playing!=next.playing||old.available!=next.available||old.duration!=next.duration||old.lyrics!=next.lyrics||
+       old.playing!=next.playing||old.available!=next.available||old.duration!=next.duration||
        static_cast<std::uint64_t>(old.position)!=static_cast<std::uint64_t>(next.position)||
        old.energy!=next.energy||old.spectrum!=next.spectrum)impl_->Paint();
 }
@@ -864,7 +863,6 @@ bool DynamicIslandSession::SaveCountdownSettings(IslandCountdownSettings setting
 }
 void DynamicIslandSession::ReleasePreview(){impl_->ReleasePreview();}
 bool DynamicIslandSession::Running()const{return impl_->window.Handle()!=nullptr;}
-bool DynamicIslandSession::AnalysisActive()const{return impl_->analysisVisible.load(std::memory_order_relaxed);}
 HWND DynamicIslandSession::Handle()const{return impl_->window.Handle();}
 const widget::Preferences& DynamicIslandSession::Snapshot()const{return impl_->prefs;}
 }

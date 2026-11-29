@@ -24,11 +24,10 @@ test('UI staging excludes browser evidence and removes artifacts from incrementa
     assert.equal(result.status,0,result.error?.message||result.stderr||result.stdout);
   };
   const included=['index.html','app.js','assets/icons/example.png','assets/sources/example.md',
-    'vendor/notes-editor/LICENSE.txt','music-visualizers/reference/runtime.js'];
+    'vendor/notes-editor/LICENSE.txt','vendor/notes-math/runtime.js'];
   const excluded=['build-artifacts/screenshots/new.png','test-results/example.png','playwright-report/report.html',
     'coverage/report.js','.cache/example.png','tests/fixture.js','tools/probe.js','node_modules/example/index.js',
-    'music-visualizers/reference/verification/frame.png','music-effects/rain/evidence/frame.png',
-    'music-visualizers/reference/source/editor.js'];
+    'vendor/notes-math/verification/frame.png','assets/island-preview/evidence/frame.png'];
   for(const relative of [...included,...excluded])await put(source,relative);
   run();
   const manifest=await readFile(path.join(destination,'payload-manifest.txt'),'utf8');
@@ -39,7 +38,9 @@ test('UI staging excludes browser evidence and removes artifacts from incrementa
     await assert.rejects(access(path.join(destination,relative)),{code:'ENOENT'});
     assert.ok(!integrity.includes(relative),'compiled integrity manifest excludes development files');
   }
-  const stale=['build-artifacts/old-browser/frame.png','music-visualizers/reference/verification/stale.png'];
+  // The removed music player's files must not survive an incremental stage.
+  const stale=['build-artifacts/old-browser/frame.png','vendor/notes-math/verification/stale.png',
+    'music.html','music-entry.js','music-visualizers/reference/runtime.js','assets/music/forest.webp'];
   for(const relative of stale)await put(destination,relative,'stale evidence');
   await put(source,'build-artifacts/new-browser/extra.png');
   run();

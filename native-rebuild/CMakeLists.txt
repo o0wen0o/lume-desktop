@@ -57,29 +57,16 @@ set(lume_acceptance_probe_targets
   lume-account-rotation-test lume-account-background-test lume-account-engagement-test
   lume-shell-activation-test lume-webview-application-commands-test lume-desktop-settings-account-test
   lume-installer-shutdown-test
-  lume-music-model-test lume-music-local-files-test
-  lume-music-host-protocol-test lume-music-host-runtime-test lume-music-audio-engine-test lume-music-http-stream-test
-  lume-music-host-client-test lume-music-host-integration-test lume-music-session-test lume-music-lyrics-test
-  lume-music-preferences-test lume-desktop-music-preferences-test lume-music-background-session-test
-  lume-music-auth-account-test lume-music-auth-http-test lume-music-auth-credentials-test
-  lume-music-auth-netease_account-test lume-music-auth-qq_account-test lume-music-auth-kugou_account-test
-  lume-desktop-music-account-test lume-music-system-fonts-test
-  lume-music-font-assets-test lume-music-webview-resources-test
-  lume-music-library-test lume-music-library_session-test lume-music-library_worker-test
-  lume-music-library_protocol-test lume-music-metadata-test lume-desktop-music-library-test
-  lume-music-online_lyrics-test lume-music-online_provider-test lume-music-online_session-test
-  lume-music-provider_credential_lease-test lume-music-desktop_controls-test lume-music-desktop_session-test
   lume-reminder-ledger-test lume-local_reminder_runtime-test lume-reminder_presenter-test
   lume-todo-session-test lume-todo-board-test lume-desktop-reminder-test lume-native-material-test lume-material-shader-test
   lume-material-capture-compatibility-test lume-material-capture-retirement-test lume-material-presentation-recovery-test
   lume-mpv-process-controller-test
   lume-material-capture-permission-test lume-material-capture-permission-session-test
-  lume-desktop-service-lifecycle-test lume-music-library-coordinator-test
-  lume-island-media-adapter-test lume-diagnostic-job-session-test
-  lume-notes-material-selection-test lume-music-material-menu-test
+  lume-desktop-service-lifecycle-test
+  lume-diagnostic-job-session-test
+  lume-notes-material-selection-test
   lume-desktop-island-notifications-test
   lume-island-notification-audio-test
-  lume-external-lyrics-test
   lume-calendar-todo-render-test
   lume-todo-sheet-native-test lume-control-center-native-test
   lume-native-calendar-window-test lume-native-widget-window-test lume-native-clock-window-test lume-widget-layer-stress-test

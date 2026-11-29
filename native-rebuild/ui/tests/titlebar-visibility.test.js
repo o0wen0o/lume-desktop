@@ -8,7 +8,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 // Real Edge: :focus-visible is what tells a clicked button from a keyboard-focused one.
-nodeTest('the window bar tucks away in fullscreen and music immersive mode, even after a click',
+nodeTest('the window bar tucks away in fullscreen, even after a click',
   {skip:process.env.LUME_UI_BROWSER_TESTS!=='1',timeout:120000},async()=>{
   const ui=path.resolve(fileURLToPath(new URL('..',import.meta.url)));
   const require=createRequire(import.meta.url);
@@ -44,7 +44,5 @@ nodeTest('the window bar tucks away in fullscreen and music immersive mode, even
     await page.mouse.move(640,400);
     await page.evaluate(()=>window.titlebar.update(false));
     assert.equal(await shown(),true);
-    await page.evaluate(()=>window.titlebar.setImmersive(true));
-    assert.equal(await shown(),false,'music immersive mode hides it');
   }finally{await browser.close();server.close();}
 });

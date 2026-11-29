@@ -4,13 +4,6 @@
 #include "apps/shell/application_settings_session.h"
 #include "apps/shell/update_notification_session.h"
 #include "apps/shell/account_session.h"
-#include "apps/shell/music_session.h"
-#include "apps/shell/music_background_session.h"
-#include "apps/shell/music_provider_account_session.h"
-#include "apps/shell/music_online_session.h"
-#include "apps/shell/music_library_worker.h"
-#include "apps/shell/music_desktop_session.h"
-#include "apps/shell/music_font_asset_session.h"
 #include "apps/shell/radial_session.h"
 #include "apps/shell/dock_session.h"
 #include "apps/shell/dynamic_island_session.h"
@@ -24,7 +17,7 @@
 #include <string>
 
 namespace lume::shell {
-enum class ManagerPage { Home,Clock,Calendar,Performance,Almanac,Weather,Organizer,Icons,Taskbar,MinimizeAnimation,ApplicationSettings,Account,Music,MusicDesktop,Radial,Dock,TodayTodo,DynamicIsland,Spectrum };
+enum class ManagerPage { Home,Clock,Calendar,Performance,Almanac,Weather,Organizer,Icons,Taskbar,MinimizeAnimation,ApplicationSettings,Account,Radial,Dock,TodayTodo,DynamicIsland,Spectrum };
 struct DesktopApplicationOptions {
     // Explicit paths are required. Production resolves them in RunDesktopApplication;
     // same-process verification supplies paths below its own build-artifacts folder.
@@ -48,14 +41,6 @@ struct DesktopApplicationOptions {
     ApplicationSettingsOptions applicationSettings;
     UpdateNotificationOptions updateNotification;
     AccountSessionOptions accountOptions;
-    MusicSessionOptions music;
-    std::string musicPreferencesPath;
-    MusicBackgroundSessionOptions musicBackground;
-    MusicProviderAccountOptions musicAccounts;
-    MusicOnlineOptions musicOnline;
-    MusicLibraryWorkerOptions musicLibrary;
-    MusicDesktopSessionOptions musicDesktop;
-    MusicFontAssetSessionOptions musicFonts;
     // The local notes document and the desktop note widget preferences.
     std::string notesPath,notesWidgetPath;
     // Production can temporarily hide these unfinished features without

@@ -165,11 +165,11 @@ int main() {
         Expect(page&&!page->native&&page->command==C::DockNoMaterial,
             "a later page selection replaces an outstanding typed selection");
         session.Defer(C::DockLiquidGlass,other,thread,false);
-        NativeMaterialRequest music{NativeMaterialTarget::MusicDesktop,false,"",source};
-        session.Defer(music,thread,false);
+        NativeMaterialRequest second{NativeMaterialTarget::Note,false,"second-note-id",source};
+        session.Defer(second,thread,false);
         fake.completions.back()(2);
         const auto native=session.Drain();
-        Expect(native&&native->native&&native->native->target==NativeMaterialTarget::MusicDesktop&&native->access==2,
+        Expect(native&&native->native&&native->native->id=="second-note-id"&&native->access==2,
             "a typed selection replaces a page command and retains a denied result honestly");
         Expect(fake.requests==3, "cross-entry replacement does not create extra permission operations");
         session.Defer(note,thread,false);session.Cancel();fake.completions.back()(4);
