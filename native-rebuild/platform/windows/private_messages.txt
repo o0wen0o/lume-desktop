@@ -32,6 +32,7 @@
 540          local     platform/windows/calendar/calendar_todo_ui.h
 541          local     platform/windows/calendar/calendar_todo_ui.h
 542          local     platform/windows/calendar/calendar_todo_ui.cpp
+0x2c1        local     platform/windows/taskbar_companion/ime_indicator_window.cpp
 0x351        local     apps/shell/application_settings_session.cpp
 0x361        local     platform/windows/dynamic_island/notification_receiver.cpp
 0x362        local     apps/shell/dynamic_island_session.cpp
