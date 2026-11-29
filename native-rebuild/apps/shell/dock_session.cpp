@@ -962,8 +962,7 @@ struct DockSession::Impl {
             return;
         case dock::Kind::Pinned: {
             launchpad.Hide();
-            const auto target = !item.runningProgram.empty() ? item.runningProgram :
-                item.orderIndex < targets.size() ? targets[item.orderIndex] : item.path;
+            const auto target = ProgramOf(item);
             ActiveDock().RecordAppClick(index, target);
             if (!dock_sources::ActivateProgram(target,prefs.animation)) {
                 if (dock_sources::IsWindowsSettings(target)) OpenOrganizerTarget(L"ms-settings:");
@@ -1045,6 +1044,18 @@ struct DockSession::Impl {
             ui::PageCommand::DockFrostedGlass : ui::PageCommand::DockNoMaterial, ActiveDock().Handle());
         return true;
     }
+    // The program a Dock icon stands for: what activating it focuses or starts.
+    std::string ProgramOf(const dock::Item& item) const {
+        if (item.kind != dock::Kind::Pinned) return item.path;
+        if (!item.runningProgram.empty()) return item.runningProgram;
+        return item.orderIndex < targets.size() ? targets[item.orderIndex] : item.path;
+    }
+    // A program already on the Dock under its own path or as a pinned shortcut's target.
+    bool PinnedProgram(const std::string& path) const {
+        if (dock::IsPinned(prefs, path, pathKey)) return true;
+        const auto key = pathKey(path);
+        return std::any_of(targets.begin(), targets.end(), [&](const std::string& target) { return pathKey(target) == key; });
+    }
     void DockMenu(std::size_t index, POINT point) {
         if (stopped || !ready) return;
         // The modal menu pumps timers/settings updates, which may replace items.
@@ -1052,16 +1063,13 @@ struct DockSession::Impl {
         const auto item = index < items.size() ? std::optional<dock::Item>{items[index]} : std::nullopt;
         if (item && item->kind == dock::Kind::Collection) { CollectionMenu(item->path.substr(11), ActiveDock().Handle(), point); return; }
         if (item && item->kind == dock::Kind::SystemTray) controlCenter.Close();
-        const bool itemMenu = item && item->kind != dock::Kind::Launchpad && item->kind != dock::Kind::Separator &&
-                              item->kind != dock::Kind::SystemTray;
-        const bool onDock = item && (item->kind == dock::Kind::Pinned || item->kind == dock::Kind::Lume ||
-                                     item->kind == dock::Kind::StartMenu);
+        if (item && (item->kind == dock::Kind::Pinned || item->kind == dock::Kind::Running || item->kind == dock::Kind::Window ||
+                     item->kind == dock::Kind::Lume || item->kind == dock::Kind::StartMenu)) {
+            IconMenu(*item, point);
+            return;
+        }
         const UINT command = Menu([&] {
-            if (!itemMenu) return LumeWidgetMenu::ShowDock(ActiveDock().Handle(), point, prefs.frosted, prefs.transparent, prefs.showStartMenu);
-            return LumeWidgetMenu::ShowDockItem(ActiveDock().Handle(), point, onDock, false, false,
-                                                true, prefs.frosted, prefs.transparent,
-                                                item->kind == dock::Kind::Running && !IsLumePath(item->path),
-                                                prefs.showStartMenu);
+            return LumeWidgetMenu::ShowDock(ActiveDock().Handle(), point, prefs.frosted, prefs.transparent, prefs.showStartMenu);
         });
         if (stopped || !ready) return;
         if (RequestMenuMaterial(command)) return;
@@ -1074,34 +1082,55 @@ struct DockSession::Impl {
         case LumeWidgetMenu::AddThisPC: case LumeWidgetMenu::AddRecycleBin:
         case LumeWidgetMenu::AddControlPanel: case LumeWidgetMenu::AddNetwork:
         case LumeWidgetMenu::AddUserFolder: AddShellLocation(command); break;
-        case Pin:
-            if (item && IsLumePath(item->path)) { next.lumeVisible = true; Update(next); }
-            else if (item && !item->path.empty()) {
-                const auto path = PinPath(item->path);
-                if (path && dock::Pin(next, *path, pathKey) == dock::Change::Changed) Update(next);
-            }
-            break;
-        case Unpin:
-            if (item && item->kind == dock::Kind::StartMenu) {
-                next.showStartMenu = false;
-                Update(next);
-            } else if (item && item->kind == dock::Kind::Lume) {
-                next.lumeVisible = false;
-                Update(next);
-            } else if (item && !item->path.empty() &&
-                       dock::Unpin(next, item->path, pathKey) == dock::Change::Changed) {
-                Update(next);
-            }
-            break;
-        case CloseWindow:
-            if (item && item->kind == dock::Kind::Running && !IsLumePath(item->path)) dock_sources::CloseProgram(item->path);
-            SetTimer(helper, SettleTimer, 600, nullptr);
-            break;
         case Liquid: next.frosted = false; next.transparent = false; Update(next); break;
         case Frosted: next.frosted = true; next.transparent = false; Update(next); break;
         case NoMaterial: next.transparent = true; Update(next); break;
         case Settings: if (openSettings) openSettings(); break;
         case Close: next.enabled = false; Update(next); break;
+        default: break;
+        }
+    }
+    // A Dock icon's menu acts only on that icon; Dock-wide actions stay on the
+    // Dock background menu. Any icon whose program has windows can close them.
+    void IconMenu(const dock::Item& item, POINT point) {
+        const bool fixed = item.kind == dock::Kind::Lume || item.kind == dock::Kind::StartMenu;
+        const bool lume = item.kind == dock::Kind::Lume || IsLumePath(item.path);
+        const bool onDock = fixed || item.kind == dock::Kind::Pinned;
+        const auto program = ProgramOf(item);
+        // Shell locations (此电脑, 回收站...) have no folder of their own to open.
+        const bool reveal = !fixed && !lume && !program.empty() && program.rfind("::", 0) != 0 &&
+                            !DockShellLocation(OrganizerWide(program));
+        const bool pin = !onDock && (lume ? !prefs.lumeVisible : !item.path.empty() && !PinnedProgram(item.path));
+        // Lume is the shell itself and is never closed from its own Dock.
+        const bool closes = !fixed && !lume;
+        dock_sources::ProgramWindowCount windows;
+        if (closes && item.kind == dock::Kind::Window && item.window)
+            windows = {1, dock_sources::CanCloseProgramWindow(item.window) ? 1u : 0u};
+        else if (closes && item.kind != dock::Kind::Window)
+            windows = dock_sources::ProgramWindowsOpen(program);
+        // A program run as administrator ignores the close; its row is disabled
+        // rather than doing nothing. Several windows close if any one can.
+        const UINT command = Menu([&] {
+            return LumeWidgetMenu::ShowDockIcon(ActiveDock().Handle(), point, reveal, pin, onDock, windows.open, windows.closable > 0);
+        });
+        if (stopped || !ready) return;
+        auto next = prefs;
+        switch (command) {
+        case Reveal: RevealPath(item.kind == dock::Kind::Pinned ? item.path : program); break;
+        case Pin:
+            if (lume) { next.lumeVisible = true; Update(next); }
+            else if (const auto path = PinPath(item.path); path && dock::Pin(next, *path, pathKey) == dock::Change::Changed) Update(next);
+            break;
+        case Unpin:
+            if (item.kind == dock::Kind::StartMenu) { next.showStartMenu = false; Update(next); }
+            else if (item.kind == dock::Kind::Lume) { next.lumeVisible = false; Update(next); }
+            else if (dock::Unpin(next, item.path, pathKey) == dock::Change::Changed) Update(next);
+            break;
+        case CloseWindow:
+            if (item.kind == dock::Kind::Window) dock_sources::CloseProgramWindow(item.window);
+            else dock_sources::CloseProgram(program);
+            SetTimer(helper, SettleTimer, 600, nullptr);
+            break;
         default: break;
         }
     }

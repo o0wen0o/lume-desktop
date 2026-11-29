@@ -1,4 +1,5 @@
 // Regress the user-visible running Dock path, on a private desktop by default.
+#include "platform/windows/dock/dock_sources.h"
 #include "platform/windows/dock/dock_window.h"
 #include "platform/windows/widget_ui/LumeWidgetMenu.h"
 #include <windowsx.h>
@@ -68,6 +69,13 @@ void CALLBACK ChoosePenultimate(HWND, UINT, UINT_PTR timer, DWORD) {
     KillTimer(nullptr, timer);
     PostMessageW(menu, WM_KEYDOWN, VK_END, 0);
     PostMessageW(menu, WM_KEYDOWN, VK_UP, 0);
+    PostMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
+}
+void CALLBACK ChooseLast(HWND, UINT, UINT_PTR timer, DWORD) {
+    const auto menu = Find(L"LumeWidgetMenuWindow");
+    if (!menu) return;
+    KillTimer(nullptr, timer);
+    PostMessageW(menu, WM_KEYDOWN, VK_END, 0);
     PostMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
 }
 void CALLBACK ChooseFirst(HWND, UINT, UINT_PTR timer, DWORD) {
@@ -232,15 +240,40 @@ void Scenario(bool visual) {
     Release(dock, away);
     Check(discarded == "C:/A.exe", "drag-out closes the captured application despite pending refresh");
     Check(dock.IconBounds(2).left < dock.IconBounds(3).left, "drag-out preserves left order");
+    namespace sources = lume::platform::windows::dock_sources;
+    Check(sources::CanCloseProgramWindow(reinterpret_cast<std::uint64_t>(first)),
+        "a window of a process at the same integrity level can be closed");
+    Check(!sources::CanCloseProgramWindow(0), "a missing window cannot be closed");
+    // Icon menus hold only actions on the icon; Dock-wide actions stay on the background menu.
+    SetTimer(nullptr, 0, visual ? 12000 : 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, false, true, 2) == 24,
+        "a running pinned icon ends with closing its windows");
     SetTimer(nullptr, 0, visual ? 12000 : 30, ChoosePenultimate);
-    Check(LumeWidgetMenu::ShowDockItem(dock.Handle(), {300, 300}, true, false, false, true) == 21,
-        "left remove action is directly above Close Dock");
-    SetTimer(nullptr, 0, visual ? 12000 : 30, ChoosePenultimate);
-    Check(LumeWidgetMenu::ShowDockItem(dock.Handle(), {300, 300}, false, false, false, true, false, false, true) == 24,
-        "right close-window action is directly above Close Dock");
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, false, true, 2) == 21,
+        "remove from Dock sits above the separated close action");
+    SetTimer(nullptr, 0, visual ? 12000 : 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, true, false, 1) == 24,
+        "a running icon ends with closing its window");
+    SetTimer(nullptr, 0, visual ? 12000 : 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, false, true, 2, false) == 21,
+        "an administrator program's close row is disabled and skipped");
     SetTimer(nullptr, 0, 30, ChooseFirst);
-    Check(LumeWidgetMenu::ShowDockItem(dock.Handle(), {300, 300}, true, false, false, true) == 40,
-        "pinned Dock menu starts with new collection instead of open location");
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, false, true, 0) == 22,
+        "a pinned icon menu starts with open location, not Dock settings");
+    SetTimer(nullptr, 0, 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, true, false, true, 0) == 21,
+        "an icon that is not running has no close action");
+    SetTimer(nullptr, 0, 30, ChooseFirst);
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, false, false, true, 0) == 21,
+        "a fixed system icon offers only removal");
+    Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, false, false, false, 0) == 0,
+        "an icon with no actions shows no menu");
+    SetTimer(nullptr, 0, 30, ChooseFirst);
+    Check(LumeWidgetMenu::ShowDock(dock.Handle(), {300, 300}, false) == 40,
+        "the Dock background menu starts with new collection");
+    SetTimer(nullptr, 0, 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowDock(dock.Handle(), {300, 300}, false) == 1,
+        "the Dock background menu ends with Close Dock");
     dock.Stop(); DestroyWindow(first); DestroyWindow(second); CoUninitialize();
     std::puts("PASS single/multiple previews, preview selection, gap transition, running reorder/refresh/cancel/identity, drag-out/back, section isolation, bottom menu actions");
 }

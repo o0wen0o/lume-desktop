@@ -91,11 +91,8 @@ void CALLBACK MenuTimer(HWND, UINT, UINT_PTR timer, DWORD) {
     case Action::PinLume:
     case Action::Rename:
     case Action::Delete:
+        // Running Lume's icon menu holds only 固定到 Dock: no location, no close.
         PostMessageW(menu, WM_KEYDOWN, VK_HOME, 0);
-        if (drive->action == Action::PinLume) {
-            PostMessageW(menu, WM_KEYDOWN, VK_DOWN, 0);
-            PostMessageW(menu, WM_KEYDOWN, VK_DOWN, 0);
-        }
         if (drive->action == Action::Delete) PostMessageW(menu, WM_KEYDOWN, VK_DOWN, 0);
         PostMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
         break;
@@ -103,8 +100,8 @@ void CALLBACK MenuTimer(HWND, UINT, UINT_PTR timer, DWORD) {
         // A settings/heartbeat update dispatches inside the modal message loop
         // and replaces the session's items vector before the command returns.
         Check(drive->session->HandlePage(PageCommand::DockReflectionOn).has_value(), "refresh during menu");
+        // 从 Dock 移除 is the icon menu's last row when its program has no window.
         PostMessageW(menu, WM_KEYDOWN, VK_END, 0);
-        PostMessageW(menu, WM_KEYDOWN, VK_UP, 0);  // 移除图标, immediately above 关闭 Dock
         PostMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
         break;
     case Action::Settings:

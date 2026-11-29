@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 
 namespace lume::platform::windows::dock_sources {
@@ -458,6 +459,79 @@ bool CloseProgram(const std::string& executable) {
     for (const auto& window : Windows())
         if (window.key == key) closed = PostMessageW(window.handle, WM_CLOSE, 0, 0) != FALSE || closed;
     return closed;
+}
+
+bool CloseProgramWindow(std::uint64_t handle) {
+    const auto window = reinterpret_cast<HWND>(handle);
+    // A handle kept from an earlier refresh may since belong to another window.
+    return window && IsWindow(window) && TaskbarWindow(window) && PostMessageW(window, WM_CLOSE, 0, 0) != FALSE;
+}
+
+namespace {
+// The token's mandatory integrity level (SECURITY_MANDATORY_*_RID), or nothing
+// when it cannot be read.
+std::optional<DWORD> IntegrityLevel(HANDLE token) {
+    DWORD size = 0;
+    GetTokenInformation(token, TokenIntegrityLevel, nullptr, 0, &size);
+    if (!size) return std::nullopt;
+    std::vector<BYTE> buffer(size);
+    if (!GetTokenInformation(token, TokenIntegrityLevel, buffer.data(), size, &size)) return std::nullopt;
+    const auto sid = reinterpret_cast<TOKEN_MANDATORY_LABEL*>(buffer.data())->Label.Sid;
+    const auto count = *GetSidSubAuthorityCount(sid);
+    if (!count) return std::nullopt;
+    return *GetSidSubAuthority(sid, count - 1u);
+}
+DWORD OwnIntegrityLevel() {
+    static const DWORD level = [] {
+        HANDLE token = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return DWORD{SECURITY_MANDATORY_MEDIUM_RID};
+        const auto value = IntegrityLevel(token);
+        CloseHandle(token);
+        return value.value_or(DWORD{SECURITY_MANDATORY_MEDIUM_RID});
+    }();
+    return level;
+}
+// User Interface Privilege Isolation drops WM_CLOSE posted to a process of a
+// higher integrity level, such as a program run as administrator. A process
+// whose token this one may not even read is treated as higher.
+bool AcceptsMessagesFrom(DWORD pid, std::map<DWORD, bool>& known) {
+    const auto found = known.find(pid);
+    if (found != known.end()) return found->second;
+    bool accepts = false;
+    if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+        HANDLE token = nullptr;
+        if (OpenProcessToken(process, TOKEN_QUERY, &token)) {
+            const auto level = IntegrityLevel(token);
+            accepts = level && *level <= OwnIntegrityLevel();
+            CloseHandle(token);
+        }
+        CloseHandle(process);
+    }
+    return known[pid] = accepts;
+}
+bool AcceptsMessages(HWND window, std::map<DWORD, bool>& known) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(window, &pid);
+    return pid && AcceptsMessagesFrom(pid, known);
+}
+}  // namespace
+
+bool CanCloseProgramWindow(std::uint64_t handle) {
+    const auto window = reinterpret_cast<HWND>(handle);
+    std::map<DWORD, bool> known;
+    return window && IsWindow(window) && AcceptsMessages(window, known);
+}
+
+ProgramWindowCount ProgramWindowsOpen(const std::string& executable) {
+    const auto key = PathKey(executable);
+    ProgramWindowCount count;
+    std::map<DWORD, bool> known;
+    for (const auto& window : Windows()) {
+        if (window.key != key) continue;
+        ++count.open;
+        if (AcceptsMessages(window.handle, known)) ++count.closable;
+    }
+    return count;
 }
 
 bool IsRecycleBin(const std::string& path) {

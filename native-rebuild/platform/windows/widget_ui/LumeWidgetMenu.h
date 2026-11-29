@@ -20,14 +20,22 @@ public:
     static UINT ShowTodayTodo(HWND, POINT, bool item, bool writable, bool canCreate, bool frosted, bool locked, bool solid = false);
     static UINT ShowNotes(HWND owner, POINT position, bool frosted, bool locked);
     enum DockSystemCommand : UINT { AddStartMenu = 60, AddThisPC, AddRecycleBin, AddControlPanel, AddNetwork, AddUserFolder };
-    // Material submenu adds "无" (command 7) for a Dock without glass.
+    // Dock background: Dock-wide actions only. 40 new collection, material
+    // submenu (adds "无", command 7, for a Dock without glass), system icons,
+    // 11 settings, 1 close Dock.
     static UINT ShowDock(HWND owner, POINT position, bool frosted, bool none = false, bool startPinned = true);
+    // Dock icon: only actions on that icon, never Dock-wide settings.
+    // 22 open location, 20 pin, 21 remove from Dock, 24 close. `windows` is how
+    // many windows the close closes: 0 hides it, 1 "关闭窗口", more "关闭所有窗口".
+    // When none of them can be closed (a program run as administrator), the
+    // close row is disabled and reads "需要管理员权限才能关闭".
+    static UINT ShowDockIcon(HWND owner, POINT position, bool reveal, bool pin, bool remove, std::size_t windows,
+                             bool closable = true);
     // Dynamic island: 8/9 material, 7 none, 11 settings, 12 countdown edit, 1 close.
     static UINT ShowIsland(HWND owner, POINT position, bool frosted, bool none, bool editCountdown);
-    // Dock or launchpad item: 20 pin, 21 unpin, 22 open location, 23 remove from launchpad.
-    static UINT ShowDockItem(HWND owner, POINT position, bool pinned, bool removable,
-                             bool inCollection = false, bool dockActions = false, bool frosted = false, bool none = false,
-                             bool runningItem = false, bool startPinned = true);
+    // Launchpad item: 20 pin, 21 unpin, 22 open location, 23 remove from launchpad,
+    // 42 remove from collection.
+    static UINT ShowDockItem(HWND owner, POINT position, bool pinned, bool removable, bool inCollection = false);
     // Launchpad add button: a single "add files" entry plus "new collection",
     // followed by a small file/folder choice for the add entry.
     static UINT ShowLaunchpadAdd(HWND owner, POINT position);

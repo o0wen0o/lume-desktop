@@ -25,7 +25,16 @@ std::vector<dock::RunningApp> RunningApps();
 // minimized, and one with several windows cycles to the next. Returns false
 // when the program has no window (the caller starts it instead).
 bool ActivateProgram(const std::string& executable, bool animateActivation = false);
+// Asks every taskbar-style window of the program to close, as its title-bar
+// close button does; the program may still ask to save first.
 bool CloseProgram(const std::string& executable);
+// Asks one window to close the same way.
+bool CloseProgramWindow(std::uint64_t handle);
+// The program's taskbar-style windows, and how many of them this process can
+// close: Windows drops a close request to a program run as administrator.
+struct ProgramWindowCount { std::size_t open = 0, closable = 0; };
+ProgramWindowCount ProgramWindowsOpen(const std::string& executable);
+bool CanCloseProgramWindow(std::uint64_t handle);
 // Taskbar-style windows in first-seen order, each marked minimized or not.
 std::vector<dock::ProgramWindow> ProgramWindows();
 std::vector<dock::ProgramWindow> ProgramWindowsFor(const std::string& executable);
