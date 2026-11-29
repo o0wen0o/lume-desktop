@@ -111,3 +111,9 @@ target_link_libraries(lume-dock-launchpad-lifecycle-probe PRIVATE lume-dock-runt
 set_target_properties(lume-dock-launchpad-lifecycle-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 lume_enable_native_warnings(lume-dock-launchpad-lifecycle-probe)
 add_dependencies(lume-dock-launchpad-lifecycle-probe lume-material-dll)
+
+add_executable(lume-launchpad-catalog-probe EXCLUDE_FROM_ALL launchpad_catalog_probe.cpp)
+target_compile_definitions(lume-launchpad-catalog-probe PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
+target_link_libraries(lume-launchpad-catalog-probe PRIVATE lume-dock-runtime ole32)
+set_target_properties(lume-launchpad-catalog-probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+target_compile_options(lume-launchpad-catalog-probe PRIVATE /utf-8)

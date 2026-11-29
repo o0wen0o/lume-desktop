@@ -126,7 +126,8 @@ private:
 
 struct ShellShortcut final {
     ~ShellShortcut() { CoTaskMemFree(id); }
-    bool Resolve(const std::wstring& parsingName);
+    bool Resolve(const std::wstring& parsingName, const wchar_t* folderName);
+    bool Name(const wchar_t* folderName);  // shortcut file for `id`, named like the item
     bool Save() const;
     PIDLIST_ABSOLUTE id = nullptr;
     std::wstring folder, file;
@@ -254,7 +255,7 @@ bool ReadShellPayload(IDataObject* data, std::size_t& count, std::vector<std::st
             std::size_t length = 0;
             if (!consumePath(parsing, length)) return false;
             ShellShortcut shortcut;
-            if (!shortcut.Resolve(parsing)) continue;
+            if (!shortcut.Resolve(parsing, L"shell-items")) continue;
             // Preview the same output path on Enter and Drop. Only Drop writes
             // the shortcut, after its UTF-8 storage has passed the shared budget.
             if (!Utf8Path(shortcut.file.c_str(), shortcut.file.size(), nullptr, &budget)) return false;
@@ -514,9 +515,13 @@ void OrganizerDropTarget::Detach() {
 }
 
 namespace {
-bool ShellShortcut::Resolve(const std::wstring& parsingName) {
+bool ShellShortcut::Resolve(const std::wstring& parsingName, const wchar_t* folderName) {
     if (parsingName.empty() || parsingName.size() > 1024) return false;
     if (FAILED(SHParseDisplayName(parsingName.c_str(), nullptr, &id, 0, nullptr)) || !id) return false;
+    return Name(folderName);
+}
+
+bool ShellShortcut::Name(const wchar_t* folderName) {
     PWSTR display = nullptr;
     std::wstring name;
     if (SUCCEEDED(SHGetNameFromIDList(id, SIGDN_NORMALDISPLAY, &display)) && display) { name = display; CoTaskMemFree(display); }
@@ -525,7 +530,7 @@ bool ShellShortcut::Resolve(const std::wstring& parsingName) {
     if (name.empty() || name.size() > 80) return false;
     PWSTR local = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)) || !local) return false;
-    folder = std::wstring(local) + L"\\Lume\\shell-items";
+    folder = std::wstring(local) + L"\\Lume\\" + folderName;
     CoTaskMemFree(local);
     file = folder + L"\\" + name + L".lnk";
     return true;
@@ -545,11 +550,24 @@ bool ShellShortcut::Save() const {
 }
 }
 
-std::optional<std::string> ShellLocationShortcut(const std::wstring& parsingName) {
-    ShellShortcut shortcut;
-    if (!shortcut.Resolve(parsingName) || !shortcut.Save()) return std::nullopt;
+namespace {
+std::optional<std::string> SaveShortcut(const ShellShortcut& shortcut, bool refresh) {
+    if ((refresh || GetFileAttributesW(shortcut.file.c_str()) == INVALID_FILE_ATTRIBUTES) && !shortcut.Save()) return std::nullopt;
     std::vector<std::string> out;
     if (!Utf8Path(shortcut.file.c_str(), shortcut.file.size(), &out) || out.empty()) return std::nullopt;
     return out.front();
+}
+}
+
+std::optional<std::string> ShellLocationShortcut(const std::wstring& parsingName, const wchar_t* folderName, bool refresh) {
+    ShellShortcut shortcut;
+    if (!shortcut.Resolve(parsingName, folderName)) return std::nullopt;
+    return SaveShortcut(shortcut, refresh);
+}
+
+std::optional<std::string> ShellItemShortcut(IShellItem* item, const wchar_t* folderName, bool refresh) {
+    ShellShortcut shortcut;
+    if (!item || FAILED(SHGetIDListFromObject(item, &shortcut.id)) || !shortcut.id || !shortcut.Name(folderName)) return std::nullopt;
+    return SaveShortcut(shortcut, refresh);
 }
 }

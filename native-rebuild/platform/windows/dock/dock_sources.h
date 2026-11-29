@@ -12,6 +12,10 @@ bool IsWindowsSettings(const std::string& path);
 // Files and folders on the user and public desktops, excluding hidden and
 // system entries such as desktop.ini. Paths are normalized UTF-8.
 std::vector<std::string> DesktopPaths();
+// Program shortcuts in the user and all-users Start menu, subfolders included:
+// .lnk files that start a program (not uninstallers, documents or web pages)
+// and ClickOnce .appref-ms entries, one per display name. Paths are normalized UTF-8.
+std::vector<std::string> StartMenuPaths();
 // The program a shortcut starts, or the path itself for anything else.
 std::string ShortcutTarget(const std::string& path);
 // Programs with a taskbar-style window (visible, unowned, not a tool window,
@@ -34,7 +38,7 @@ bool IsRecycleBin(const std::string& path);
 // Moves files and folders to the Recycle Bin with the shell's own progress
 // and confirmation behaviour. Returns false when nothing was recycled.
 bool Recycle(HWND owner, const std::vector<std::string>& paths);
-// Registers the desktop folders for shell change notifications to `window`.
+// Registers the desktop and Start menu folders for shell change notifications to `window`.
 ULONG WatchDesktop(HWND window, UINT message);
 void StopWatching(ULONG registration);
 }  // namespace lume::platform::windows::dock_sources

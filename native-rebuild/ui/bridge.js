@@ -7,7 +7,7 @@ import {
 } from "./settings-account-protocol.js";
 import {validNotesCommand,validNotesMessage} from './notes.js';
 import {validRadialShortcut,validRadialState} from './radial.js';
-import {validDockState,validDockSummonShortcut} from './dock.js';
+import {dockLaunchpadSources,validDockState,validDockSummonShortcut} from './dock.js';
 import {validIslandState,validIslandPreview} from './dynamic-island.js';
 import {validIslandNotificationCommand,validIslandNotificationState} from './island-notifications-protocol.js';
 import {validExpandedLayout} from './expanded-widgets.js';
@@ -484,6 +484,7 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
             (action==='animationDuration' && integerIn(value,50,2000)) ||
             (action==='launchpadScale' && integerIn(value,60,140)) ||
             (action==='launchpadIconScale' && integerIn(value,50,120)) ||
+            (action==='launchpadSource' && dockLaunchpadSources.includes(value)) ||
             (action==='position' && integerIn(value,0,100)) ||
             (action==='positionMode' && ['center','left','right'].includes(value)) ||
             (action==='edge' && ['bottom','top','left','right'].includes(value)) ||

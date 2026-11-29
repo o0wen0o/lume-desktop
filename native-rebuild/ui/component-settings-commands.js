@@ -17,6 +17,7 @@ const selects={
 const dockChoices={
   'dock-edge':['edge',value=>['top','bottom','left','right'].includes(value)?value:undefined,dock=>dock.edge??'bottom'],
   'dock-position-mode':['positionMode',value=>['center','left','right'].includes(value)?value:undefined,dock=>dock.positionMode??'center'],
+  'dock-launchpad-source':['launchpadSource',value=>['desktop','startMenu','manual'].includes(value)?value:undefined,dock=>dock.launchpadSource??'desktop'],
   'dock-material':['material',value=>value,dock=>dock.material],
   'dock-screen':['screen',(value,dock)=>{
     const screen=Number(value);

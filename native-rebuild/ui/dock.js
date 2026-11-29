@@ -12,6 +12,7 @@ export const dockAnimationDurationDefault=400;
 export const dockReflectionDefaults={reflectionRatio:50,reflectionTransparency:50};
 export const dockSummonShortcutDefault=0;
 export const dockIconSpacings=Array.from({length:21},(_,index)=>4+index);
+export const dockLaunchpadSources=['desktop','startMenu','manual'];
 const busy=state=>['loading','saving'].includes(state.dockStatus);
 const count=value=>Number.isSafeInteger(value)&&value>=0&&value<=1000;
 const rangeControl=(id,label,value,min,max,unit,disabled)=>{
@@ -34,7 +35,7 @@ export function validDockState(message) {
   const keys=['version','type','enabled','running','material','reflection','systemTray',
     'iconScale','position','bottomOffset','iconSpacing','pinned','added',
     'materialStatus','loadStatus','error','result','saved'];
-  const optional=['screen','screenCount','reflectionRatio','reflectionTransparency','showRunning','runningPreview','animation','animateRestore','animateLaunch','animateClose','animationDuration','showStartMenu','launchpadEnabled','edge','alwaysOnTop','summonShortcutCode','summonHotkeyRegistered','visibleItems','layersVisible','missingIcons','iconCachePaths','launchpadScale','launchpadIconScale','launchpadMaximized','launchpadRemoved','positionMode','positionOffset'];
+  const optional=['screen','screenCount','reflectionRatio','reflectionTransparency','showRunning','runningPreview','animation','animateRestore','animateLaunch','animateClose','animationDuration','showStartMenu','launchpadEnabled','edge','alwaysOnTop','summonShortcutCode','summonHotkeyRegistered','visibleItems','layersVisible','missingIcons','iconCachePaths','launchpadScale','launchpadIconScale','launchpadMaximized','launchpadRemoved','launchpadSource','positionMode','positionOffset'];
   return !!message&&typeof message==='object'&&!Array.isArray(message)&&
     keys.every(key=>Object.hasOwn(message,key))&&Object.keys(message).every(key=>keys.includes(key)||optional.includes(key))&&
     message.version===1&&message.type==='dock-state'&&
@@ -59,6 +60,7 @@ export function validDockState(message) {
     (message.launchpadIconScale===undefined||inRange(message.launchpadIconScale,50,120))&&
     (message.launchpadMaximized===undefined||typeof message.launchpadMaximized==='boolean')&&
     (message.launchpadRemoved===undefined||count(message.launchpadRemoved))&&
+    (message.launchpadSource===undefined||dockLaunchpadSources.includes(message.launchpadSource))&&
     inRange(message.position,0,100)&&inRange(message.bottomOffset,0,160)&&inRange(message.iconSpacing,4,24)&&
     count(message.pinned)&&count(message.added)&&
     (message.visibleItems===undefined||count(message.visibleItems)) &&
@@ -201,6 +203,9 @@ const positionLabels=edge=>verticalDock(edge)?[t('垂直位置','Vertical positi
 const positionOptions=edge=>{const [,first,last]=positionLabels(edge);return [['center',t('居中','Center')],['left',first],['right',last]];};
 const edgeOffsetLabel=edge=>edge==='bottom'?t('距底部上移','Raise from bottom'):t('距屏幕边缘','Distance from edge');
 
+const launchpadSources=()=>[['desktop',t('桌面','Desktop')],['startMenu',t('开始菜单已固定','Start menu pinned')],['manual',t('仅手动添加','Added items only')]];
+const launchpadSourceLabel=()=>t('内容来源','Content');
+
 export function dockPage(state,tab='dock') {
   if(tab==='launchpad')tab='settings';
   if(!['dock','settings','details'].includes(tab))tab='dock';
@@ -231,6 +236,7 @@ export function dockPage(state,tab='dock') {
     settingsGroup(`<div class="setting-row"><label>${materialLabel}</label>${settingsSelect('dock-material',materialLabel,state.dock.material,materials(),disabled)}</div>`,t('材质','Material'))+
     animationGroup(state.dock,disabled)+
     settingsGroup(`<div class="setting-row"><label>${launchpadLabel}</label>${toggle(launchpadEnabled,launchpadLabel,'dock-launchpad-enabled',disabled)}</div>`+
+    `<div class="setting-row"><label>${launchpadSourceLabel()}</label>${settingsSelect('dock-launchpad-source',launchpadSourceLabel(),state.dock.launchpadSource??'desktop',launchpadSources(),launchpadDisabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-launchpad-scale',t('启动台大小','Launchpad size'),state.dock.launchpadScale??100,60,140,'%',launchpadDisabled)}</div>`+
     `<div class="setting-row">${rangeControl('dock-launchpad-icon-scale',t('启动台图标大小','Launchpad icon size'),state.dock.launchpadIconScale??100,50,120,'%',launchpadDisabled)}</div>`,t('启动台','Launchpad'))+
     settingsGroup(`<div class="setting-row" data-dock-screens="${state.dock.screenCount??1}"><label id="dock-screen-label">${screenLabel()}</label>${screenSelect(state.dock,disabled)}</div>`+
@@ -243,7 +249,7 @@ export function dockPage(state,tab='dock') {
     settingsGroup(summonShortcutRow(state),t('Dock 快捷键','Dock shortcut'))+
     resetRow('dock-reset',disabled,{title:true}):
     `<div class="settings-details"><h3>${t('功能说明','About the Dock')}</h3>`+
-    `<p>${t('启动台显示桌面上的图标（桌面本身不变），可以搜索，也可以用“添加”加入文件和文件夹。将运行区图标拖过分隔线，松开即可固定到应用区的对应位置。也可以右键固定或移除图标。','The launchpad shows your desktop icons (the desktop itself is unchanged); search them or use Add for files and folders. Drag a running app across the divider and drop it where you want to pin it. You can also right-click to pin or unpin.')}</p></div>`;
+    `<p>${t('启动台按“内容来源”显示桌面上的图标，或与开始菜单的“已固定”同步（开始菜单的改动会同步到启动台，启动台里的改动不会影响开始菜单），也可以用“添加”加入文件和文件夹。搜索还会找到不在启动台里的已安装应用和系统设置。将运行区图标拖过分隔线，松开即可固定到应用区的对应位置。也可以右键固定或移除图标。','The launchpad shows your desktop icons, or follows the Pinned list of the Start menu as set in Content (changes in Start reach the launchpad; changes in the launchpad leave Start as it is); use Add for files and folders. Search also finds installed apps and system settings that are not in the launchpad. Drag a running app across the divider and drop it where you want to pin it. You can also right-click to pin or unpin.')}</p></div>`;
   return settingsFrame({title,description,tab,body,status:dockStatus(state),error:state.dockStatus==='error',
     scope:'dock',backLabel:t('返回桌面美化','Back to desktop styles'),
     pageTitle:title,navigationPages:[['dock',t('Dock','Dock')],['settings',t('设置','Settings')],['details',t('详情','Details')]]});
@@ -303,6 +309,7 @@ export function syncDockControls(root,state) {
   syncRange('dock-reflection-ratio',state.dock.reflectionRatio??dockReflectionDefaults.reflectionRatio,0,100,'%',disabled||!state.dock.reflection);
   syncRange('dock-reflection-transparency',state.dock.reflectionTransparency??dockReflectionDefaults.reflectionTransparency,0,100,'%',disabled||!state.dock.reflection);
   const launchpadEnabled=state.dock.launchpadEnabled??true;
+  syncSettingsSelect(root,'dock-launchpad-source',state.dock.launchpadSource??'desktop',launchpadSources(),disabled||!launchpadEnabled,true);
   syncRange('dock-launchpad-scale',state.dock.launchpadScale??100,60,140,'%',disabled||!launchpadEnabled);
   syncRange('dock-launchpad-icon-scale',state.dock.launchpadIconScale??100,50,120,'%',disabled||!launchpadEnabled);
   for(const [action,checked] of [['launchpad-enabled',launchpadEnabled],['reflection',state.dock.reflection],

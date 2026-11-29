@@ -59,6 +59,15 @@ test('Dock dropdowns send only valid changes of the confirmed value',()=>{
   assert.equal(f.commands.length,6,'the display style is inert while the running area is hidden');
 });
 
+test('Dock launchpad source dropdown sends only a valid new source',()=>{
+  const f=fixture();
+  f.state.dock.launchpadSource='desktop';
+  for(const value of ['desktop','apps'])assert.equal(f.controller.select('dock-launchpad-source',value),true);
+  assert.deepEqual(f.commands,[]);
+  for(const value of ['startMenu','manual'])f.controller.select('dock-launchpad-source',value);
+  assert.deepEqual(f.commands,[['dock','launchpadSource','startMenu'],['dock','launchpadSource','manual']]);
+});
+
 test('component buttons toggle the current confirmed property and preserve special command names',()=>{
   const f=fixture();
   for(const scope of ['clock','calendar','performance','spectrum','todayTodo','almanac','weather',

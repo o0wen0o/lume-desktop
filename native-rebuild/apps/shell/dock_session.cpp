@@ -5,6 +5,7 @@
 #include "platform/windows/dock/dock_sources.h"
 #include "platform/windows/shell_location.h"
 #include "platform/windows/dock/dock_window.h"
+#include "platform/windows/dock/launchpad_catalog.h"
 #include "platform/windows/dock/launchpad_window.h"
 #include "platform/windows/local_settings_file_store.h"
 #include "platform/windows/organizer/organizer_icon_client.h"
@@ -37,7 +38,10 @@
 namespace lume::shell {
 using namespace platform::windows;
 namespace {
-constexpr UINT IconsUpdated = WM_APP + 0x7b1, RecycleDropped = WM_APP + 0x7b5, SummonedDockDismissed = WM_APP + 0x7b6;
+constexpr UINT IconsUpdated = WM_APP + 0x7b1, RecycleDropped = WM_APP + 0x7b5, SummonedDockDismissed = WM_APP + 0x7b6,
+               CatalogChanged = WM_APP + 0x7b7;
+// Search results from outside the launchpad that get icons, about two pages.
+constexpr std::size_t MaxSearchIcons = 48;
 constexpr UINT_PTR SettleTimer = 0x7b2, PollTimer = 0x7b3, PrepareTimer = 0x7b4;
 constexpr int SummonHotkeyId = 0x7b6;
 // LumeWidgetMenu command codes for the Dock menus.
@@ -142,6 +146,11 @@ struct DockSession::Impl {
     }
     unsigned iconPixels = 0;
     OrganizerIconCache icons;
+    // Posts from the catalog worker reach the helper window only while it exists.
+    std::atomic<HWND> catalogTarget{nullptr};
+    LaunchpadCatalog catalog{[this] { if (const HWND target = catalogTarget.load()) PostMessageW(target, CatalogChanged, 0, 0); }};
+    std::vector<std::string> searchablePaths, searchIconPaths;
+    std::vector<dock::Entry> searchableEntries;
     std::shared_ptr<std::atomic_bool> iconNotificationPending=std::make_shared<std::atomic_bool>(false);
     std::vector<std::unique_ptr<DockWindow>> docks;
     std::vector<DisplayMonitor> screens, projected;
@@ -238,10 +247,11 @@ struct DockSession::Impl {
                           return dock::CollectionItems(*collection, pathKey);
                       return std::vector<dock::Entry>{};
                   }
-                  return dock::LaunchpadItems(dock_sources::DesktopPaths(), prefs.added, prefs.order, pathKey,
-                                              searchKey, prefs.collections, prefs.removed);
+                  return dock::LaunchpadItems(SourcePaths(), prefs.added, prefs.order, pathKey,
+                                              searchKey, prefs.collections, prefs.removed,
+                                              prefs.launchpadSource == dock::LaunchpadSource::StartMenu);
               },
-              [this](const std::vector<dock::Entry>& all, const std::string& query) { return dock::Filter(all, query, searchKey); },
+              [this](const std::vector<dock::Entry>& all, const std::string& query) { return Search(all, query); },
               [this](const std::string& path) { return icons.Find(OrganizerWide(path)); },
               [this](const dock::Entry& entry) { OpenEntry(entry); },
               [this](const dock::Entry& entry, POINT point) { EntryMenu(entry, point); },
@@ -291,6 +301,45 @@ struct DockSession::Impl {
             return;
         }
         prefs = std::move(next);
+    }
+    // The launchpad's automatic items for the chosen source; added items are separate.
+    std::vector<std::string> SourcePaths() {
+        switch (prefs.launchpadSource) {
+        case dock::LaunchpadSource::StartMenu: return catalog.Pinned();
+        case dock::LaunchpadSource::Manual: return {};
+        default: return dock_sources::DesktopPaths();
+        }
+    }
+    // Launchpad matches first, then installed apps and settings that are not in
+    // the launchpad (Start-style search). Inside a collection only its members match.
+    std::vector<dock::Entry> Search(const std::vector<dock::Entry>& all, const std::string& query) {
+        auto result = dock::Filter(all, query, searchKey);
+        std::vector<std::string> iconPaths;
+        if (collectionId.empty() && query.find_first_not_of(" \t") != std::string::npos) {
+            auto paths = catalog.Searchable();
+            if (paths != searchablePaths) {
+                searchablePaths = std::move(paths);
+                searchableEntries.clear();
+                for (const auto& path : searchablePaths) searchableEntries.push_back({path, dock::EntryName(path)});
+            }
+            std::set<std::string> listed, names;
+            for (const auto& entry : all)
+                if (!entry.collection) listed.insert(pathKey(entry.path));
+            for (const auto& collection : prefs.collections)
+                for (const auto& path : collection.paths) listed.insert(pathKey(path));
+            for (const auto& entry : result) names.insert(searchKey(entry.name));
+            std::vector<dock::Entry> outside;
+            for (const auto& entry : searchableEntries)
+                if (!listed.count(pathKey(entry.path))) outside.push_back(entry);
+            // One result per name: a Start menu shortcut and a Store app can share it.
+            for (auto& entry : dock::Filter(outside, query, searchKey)) {
+                if (!names.insert(searchKey(entry.name)).second) continue;
+                if (iconPaths.size() < MaxSearchIcons) iconPaths.push_back(entry.path);
+                result.push_back(std::move(entry));
+            }
+        }
+        if (iconPaths != searchIconPaths) { searchIconPaths = std::move(iconPaths); UpdateIcons(); }
+        return result;
     }
     LaunchpadPorts PopupPorts() {
         LaunchpadPorts p;
@@ -464,6 +513,7 @@ struct DockSession::Impl {
         value.launchpadScale=dock::DefaultLaunchpadScale;
         value.launchpadIconScale=dock::DefaultLaunchpadIconScale;
         value.launchpadMaximized = false;
+        value.launchpadSource = dock::LaunchpadSource::Desktop;
         value.lumeVisible = true;
         value.lumePosition = 0;
     }
@@ -489,6 +539,7 @@ struct DockSession::Impl {
             {"summonHotkeyRegistered",summonHotkeyRegistered},
             {"launchpadScale",prefs.launchpadScale},{"launchpadIconScale",prefs.launchpadIconScale},
             {"launchpadMaximized",prefs.launchpadMaximized},{"launchpadRemoved",prefs.removed.size()},
+            {"launchpadSource",dock::LaunchpadSourceName(prefs.launchpadSource)},
             {"position", prefs.position},
             {"positionMode",prefs.positionMode==dock::PositionLeft?"left":prefs.positionMode==dock::PositionRight?"right":"center"},
             {"positionOffset",prefs.positionOffset}, {"bottomOffset", prefs.bottomOffset}, {"iconSpacing", prefs.iconSpacing},
@@ -508,13 +559,15 @@ struct DockSession::Impl {
         if (!lumePath.empty()) paths.push_back(OrganizerWide(lumePath));
         for (const auto& item : items)
             if (item.kind != dock::Kind::Collection && !item.path.empty()) paths.push_back(OrganizerWide(item.path));
+        // Search results from outside the launchpad are on screen now.
+        for (const auto& path : searchIconPaths) paths.push_back(OrganizerWide(path));
         // Keep collection previews warm before the rest of a large launchpad.
         for (const auto& collection : prefs.collections) {
             const auto members = dock::CollectionItems(collection, pathKey);
             for (std::size_t i = 0; i < std::min<std::size_t>(4, members.size()); ++i)
                 paths.push_back(OrganizerWide(members[i].path));
         }
-        for (const auto& entry : dock::LaunchpadItems(dock_sources::DesktopPaths(), prefs.added, prefs.order, pathKey, searchKey,
+        for (const auto& entry : dock::LaunchpadItems(SourcePaths(), prefs.added, prefs.order, pathKey, searchKey,
                                                       {}, prefs.removed))
                 paths.push_back(OrganizerWide(entry.path));
         unsigned dpi = 96;
@@ -680,6 +733,7 @@ struct DockSession::Impl {
         if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
         helper = CreateWindowExW(0, wc.lpszClassName, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr, instance, this);
         if (!helper) return false;
+        catalogTarget = helper;
         current = this;
         hook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, WindowEvent, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
@@ -700,6 +754,7 @@ struct DockSession::Impl {
         if (minimizeHook) { UnhookWinEvent(minimizeHook); minimizeHook = nullptr; }
         icons.Stop();
         iconNotificationPending=std::make_shared<std::atomic_bool>(false);
+        catalogTarget = nullptr;
         if (helper) { DestroyWindow(helper); helper = nullptr; }
         if (current == this) current = nullptr;
     }
@@ -743,6 +798,7 @@ struct DockSession::Impl {
             if (!self->stopped && !paths.empty()) dock_sources::Recycle(self->ActiveDock().Handle(), paths);
             return 0;
         }
+        if (self && message == CatalogChanged) { self->launchpad.Refresh(); self->UpdateIcons(); return 0; }
         if (self && message == IconsUpdated) {
             self->iconNotificationPending->store(false);
             for (std::size_t slot = 0; slot < self->projected.size(); ++slot) self->docks[slot]->RequestPaint();
@@ -750,6 +806,8 @@ struct DockSession::Impl {
         }
         if (self && message == WM_TIMER && w == PrepareTimer) {
             KillTimer(hwnd, PrepareTimer);
+            // Have the search catalog ready before the launchpad is first searched.
+            self->catalog.Searchable();
             if (!self->gameIdle && self->ready && self->prefs.launchpadEnabled && self->ActiveDock().Visible()) self->launchpad.Prepare(self->ActiveDock().ScreenBounds(), self->prefs.frosted, self->prefs.edge);
             return 0;
         }
@@ -1067,13 +1125,13 @@ struct DockSession::Impl {
         const bool inCollection = !collectionId.empty();
         const UINT command = Menu([&] {
             // Every launchpad item can be removed: added items leave the list,
-            // desktop items are hidden from the launchpad (the file stays).
+            // desktop and Start menu items are hidden from the launchpad (the file stays).
             return LumeWidgetMenu::ShowDockItem(launchpad.Handle(), point, pinned, true, inCollection);
         });
         auto next = prefs;
         const auto change = command == Pin ? dock::Pin(next, entry.path, pathKey)
                           : command == Unpin ? dock::Unpin(next, entry.path, pathKey)
-                          : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, dock_sources::DesktopPaths(), pathKey)
+                          : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, SourcePaths(), pathKey)
                           : command == RemoveFromCollectionCommand
                               ? dock::RemoveFromCollection(next, collectionId, entry.path, pathKey)
                           : dock::Change::Unchanged;
@@ -1390,13 +1448,18 @@ struct DockSession::Impl {
             case PageCommand::DockEdgeRight: next.edge = dock::Edge::Right; break;
             case PageCommand::DockLaunchpadEnable: next.launchpadEnabled = true; break;
             case PageCommand::DockLaunchpadDisable: next.launchpadEnabled = false; break;
+            case PageCommand::DockLaunchpadSourceDesktop: next.launchpadSource = dock::LaunchpadSource::Desktop; break;
+            case PageCommand::DockLaunchpadSourceStartMenu: next.launchpadSource = dock::LaunchpadSource::StartMenu; break;
+            case PageCommand::DockLaunchpadSourceManual: next.launchpadSource = dock::LaunchpadSource::Manual; break;
             case PageCommand::DockStartMenuOn: next.showStartMenu = true; break;
             case PageCommand::DockStartMenuOff: next.showStartMenu = false; break;
             case PageCommand::DockReset: ResetLook(next); break;
             default: return {};
             }
         }
+        const auto source = prefs.launchpadSource;
         const bool saved = Apply(next);
+        if (saved && prefs.launchpadSource != source) { launchpad.Refresh(); UpdateIcons(); }
         return State(saved, saved);
     }
     void Shutdown() {

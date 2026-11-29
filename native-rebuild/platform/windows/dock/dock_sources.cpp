@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <set>
 
 namespace lume::platform::windows::dock_sources {
@@ -218,6 +219,59 @@ std::vector<std::string> DesktopPaths() {
             if (const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(path))) paths.push_back(*normalized);
         }
     }
+    return paths;
+}
+
+std::vector<std::string> StartMenuPaths() {
+    // Resolving a shortcut costs a COM load, so each verdict is kept until the
+    // file changes; a steady Start menu re-reads only directory entries.
+    struct Verdict { std::filesystem::file_time_type written; bool keep; };
+    static std::mutex lock;
+    static std::map<std::wstring, Verdict> verdicts;
+    const std::scoped_lock guard(lock);
+    std::map<std::wstring, Verdict> seen;
+    std::set<std::string> names;
+    std::vector<std::string> paths;
+    const auto keepShortcut = [](const std::wstring& path) {
+        const auto source = OrganizerUtf8(path);
+        const auto target = ShortcutTarget(source);
+        // Unresolved (advertised installer shortcuts) and shell locations start programs too.
+        if (target == source || target.rfind("::", 0) == 0) return true;
+        const auto extension = std::filesystem::path(OrganizerWide(target)).extension().wstring();
+        return _wcsicmp(extension.c_str(), L".exe") == 0 || _wcsicmp(extension.c_str(), L".msc") == 0;
+    };
+    for (const auto& folder : {KnownFolder(FOLDERID_Programs), KnownFolder(FOLDERID_CommonPrograms)}) {
+        if (folder.empty()) continue;
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end;
+             !error && it != end; it.increment(error)) {
+            const auto path = it->path().wstring();
+            const DWORD attributes = GetFileAttributesW(path.c_str());
+            if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM))) {
+                if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) it.disable_recursion_pending();
+                continue;
+            }
+            if (attributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            const auto extension = it->path().extension().wstring();
+            const bool shortcut = _wcsicmp(extension.c_str(), L".lnk") == 0;
+            if (!shortcut && _wcsicmp(extension.c_str(), L".appref-ms") != 0) continue;
+            // Uninstallers sit beside most programs and are never what a launcher is for.
+            const auto name = PathKey(OrganizerUtf8(it->path().stem().wstring()));
+            if (name.find("uninst") != std::string::npos || name.find("\xe5\x8d\xb8\xe8\xbd\xbd") != std::string::npos) continue;
+            std::error_code timeError;
+            const auto written = it->last_write_time(timeError);
+            bool keep = true;
+            if (shortcut) {
+                const auto cached = verdicts.find(path);
+                keep = !timeError && cached != verdicts.end() && cached->second.written == written ? cached->second.keep : keepShortcut(path);
+            }
+            seen[path] = {written, keep};
+            // The same program often has a per-user and an all-users shortcut.
+            if (!keep || !names.insert(name).second) continue;
+            if (const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(path))) paths.push_back(*normalized);
+        }
+    }
+    verdicts = std::move(seen);
     return paths;
 }
 
@@ -457,19 +511,21 @@ bool Recycle(HWND owner, const std::vector<std::string>& paths) {
 }
 
 ULONG WatchDesktop(HWND window, UINT message) {
-    PIDLIST_ABSOLUTE user = nullptr, common = nullptr;
-    SHGetKnownFolderIDList(FOLDERID_Desktop, 0, nullptr, &user);
-    SHGetKnownFolderIDList(FOLDERID_PublicDesktop, 0, nullptr, &common);
-    SHChangeNotifyEntry entries[2]{{user, FALSE}, {common, FALSE}};
-    const int count = user && common ? 2 : 1;
-    if (!user) entries[0] = entries[1];
+    // The desktops list only their own entries; Start menu programs sit in subfolders.
+    const std::pair<const KNOWNFOLDERID*, BOOL> folders[]{{&FOLDERID_Desktop, FALSE}, {&FOLDERID_PublicDesktop, FALSE},
+                                                          {&FOLDERID_Programs, TRUE}, {&FOLDERID_CommonPrograms, TRUE}};
+    SHChangeNotifyEntry entries[std::size(folders)]{};
+    int count = 0;
+    for (const auto& [folder, recursive] : folders) {
+        PIDLIST_ABSOLUTE id = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderIDList(*folder, 0, nullptr, &id)) && id) entries[count++] = {id, recursive};
+    }
     ULONG registration = 0;
-    if (user || common)
+    if (count)
         registration = SHChangeNotifyRegister(window, SHCNRF_ShellLevel | SHCNRF_InterruptLevel,
             SHCNE_CREATE | SHCNE_DELETE | SHCNE_MKDIR | SHCNE_RMDIR | SHCNE_RENAMEITEM | SHCNE_RENAMEFOLDER |
                 SHCNE_UPDATEDIR | SHCNE_ATTRIBUTES, message, count, entries);
-    CoTaskMemFree(user);
-    CoTaskMemFree(common);
+    for (int i = 0; i < count; ++i) CoTaskMemFree(const_cast<void*>(static_cast<const void*>(entries[i].pidl)));
     return registration;
 }
 

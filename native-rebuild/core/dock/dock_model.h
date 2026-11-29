@@ -41,6 +41,19 @@ inline constexpr const char* EdgeName(Edge edge) {
     }
 }
 inline constexpr int MinPositionOffset=0,MaxPositionOffset=50,DefaultPositionOffset=0;
+// Where the flat launchpad's automatic items come from; user-added items show
+// with every source.
+enum class LaunchpadSource { Desktop, StartMenu, Manual };
+constexpr bool ValidLaunchpadSource(LaunchpadSource source) {
+    return source >= LaunchpadSource::Desktop && source <= LaunchpadSource::Manual;
+}
+inline constexpr const char* LaunchpadSourceName(LaunchpadSource source) {
+    switch (source) {
+    case LaunchpadSource::StartMenu: return "startMenu";
+    case LaunchpadSource::Manual: return "manual";
+    default: return "desktop";
+    }
+}
 bool ValidPosition(int);
 bool ValidPositionMode(int);
 bool ValidPositionOffset(int);
@@ -82,12 +95,13 @@ struct Preferences {
     int launchpadScale=DefaultLaunchpadScale;
     int launchpadIconScale=DefaultLaunchpadIconScale;
     bool launchpadMaximized = false;      // the launchpad fills the work area above the Dock
+    LaunchpadSource launchpadSource = LaunchpadSource::Desktop;
     bool lumeVisible = true;              // whether the Lume manager icon is shown
     int lumePosition = 0;                 // insertion slot among pinned items (0 = first)
     std::vector<std::string> pinned;  // Dock order around the optional Lume item.
     std::vector<std::string> added;   // Launchpad items besides the desktop.
     std::vector<std::string> order;   // Launchpad arrangement; unlisted items follow by name.
-    std::vector<std::string> removed; // Desktop paths the user removed from the launchpad.
+    std::vector<std::string> removed; // Source (desktop or Start menu) paths the user removed from the launchpad.
     std::vector<Collection> collections;  // launchpad folders; their paths are hidden from the flat grid
     std::vector<std::string> dockCollections;  // collection ids, immediately after the launchpad
 };
@@ -107,13 +121,15 @@ std::string EntryName(std::string_view normalizedPath);
 std::string CollectionKey(std::string_view id);
 bool IsCollectionKey(std::string_view value);
 const Collection* FindCollection(const Preferences&, std::string_view id);
-// Desktop and user-added paths merged, de-duplicated by path key and ordered
-// by display name; an added path that is also on the desktop stays "added".
-// Paths contained in a collection are replaced by one collection entry.
+// Source (desktop or Start menu) and user-added paths merged, de-duplicated by
+// path key and ordered by display name; an added path that is also a source
+// path stays "added". Paths contained in a collection are replaced by one
+// collection entry. With `sourceOrder`, unarranged source paths keep their
+// given order ahead of the other unarranged items.
 std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const std::vector<std::string>& added,
                                   const std::vector<std::string>& order, const TextKey& pathKey, const TextKey& searchKey,
                                   const std::vector<Collection>& collections = {},
-                                  const std::vector<std::string>& removed = {});
+                                  const std::vector<std::string>& removed = {}, bool sourceOrder = false);
 // Current contents of one collection, in stored order.
 std::vector<Entry> CollectionItems(const Collection&, const TextKey& pathKey);
 // The arrangement after moving items[from] to index `to` (paths, at most MaxOrder).

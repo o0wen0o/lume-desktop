@@ -85,6 +85,7 @@ enum class PageCommand {
     DockPositionModeCenter, DockPositionModeLeft, DockPositionModeRight,
     DockEdgeBottom, DockEdgeTop, DockEdgeLeft, DockEdgeRight, DockStartMenuOn, DockStartMenuOff,
     DockLaunchpadEnable, DockLaunchpadDisable,
+    DockLaunchpadSourceDesktop, DockLaunchpadSourceStartMenu, DockLaunchpadSourceManual,
     DockPositionOffsetFirst,
     DockPositionOffsetLast = DockPositionOffsetFirst + 50,
     DockBottomOffsetFirst,

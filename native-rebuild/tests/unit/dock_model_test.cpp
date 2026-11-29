@@ -52,6 +52,22 @@ int main() {
         Check(RemoveFromLaunchpad(removal, "C:\\D\\b.txt", desktop, key) == Change::Unchanged, "removing twice is unchanged");
         Check(LaunchpadItems(desktop, removal.added, removal.order, key, key, {}, removal.removed).empty(),
               "removed desktop items are not listed");
+        {
+            const std::vector<std::string> pinnedSource{"C:\\S\\zed.lnk", "C:\\S\\alpha.lnk", "C:\\S\\mid.lnk"};
+            const auto names = [](const std::vector<Entry>& entries) {
+                std::vector<std::string> out;
+                for (const auto& entry : entries) out.push_back(entry.name);
+                return out;
+            };
+            Check(names(LaunchpadItems(pinnedSource, {"C:\\A\\beta.txt"}, {}, key, key, {}, {}, true)) ==
+                      std::vector<std::string>{"zed", "alpha", "mid", "beta.txt"},
+                  "source order keeps the source's sequence ahead of added items");
+            Check(names(LaunchpadItems(pinnedSource, {}, {"C:\\S\\mid.lnk"}, key, key, {}, {}, true)) ==
+                      std::vector<std::string>{"mid", "zed", "alpha"},
+                  "an arranged item still leads in source order");
+            Check(names(LaunchpadItems(pinnedSource, {}, {}, key, key)) == std::vector<std::string>{"alpha", "mid", "zed"},
+                  "without source order, items stay sorted by name");
+        }
         removal.launchpadMaximized = true;
         std::string encodedRemoval;
         Preferences decodedRemoval;
@@ -359,6 +375,19 @@ int main() {
           decoded.bottomOffset == 160 && decoded.iconSpacing == 24, "Dock position and spacing survive save/reopen");
     appearance.launchpadScale=83;appearance.launchpadIconScale=50;
     Check(Encode(appearance,text)&&Decode(text,decoded,key)&&decoded.launchpadScale==83&&decoded.launchpadIconScale==50,"launchpad size and icons persist independently");
+    Check(Decode("{\"version\":1,\"enabled\":true,\"frosted\":false,\"pinned\":[],\"added\":[]}",decoded,key)&&
+          decoded.launchpadSource==lume::dock::LaunchpadSource::Desktop,"older preferences keep the desktop launchpad source");
+    for(const auto source:{lume::dock::LaunchpadSource::StartMenu,lume::dock::LaunchpadSource::Manual}){
+        appearance.launchpadSource=source;
+        Check(Encode(appearance,text)&&Decode(text,decoded,key)&&decoded.launchpadSource==source,"launchpad source survives save/reopen");
+    }
+    appearance.launchpadSource=lume::dock::LaunchpadSource::Desktop;
+    for(const auto* invalid:{"\"launchpadSource\":3","\"launchpadSource\":-1","\"launchpadSource\":\"startMenu\""})
+        Check(!Decode(std::string("{\"version\":1,\"enabled\":true,\"frosted\":false,\"pinned\":[],\"added\":[],")+invalid+"}",decoded,key),"invalid launchpad source is rejected");
+    Check(lume::ui::ParsePageCommand(L"v1|dock|launchpadSource|desktop")==lume::ui::PageCommand::DockLaunchpadSourceDesktop&&
+          lume::ui::ParsePageCommand(L"v1|dock|launchpadSource|startMenu")==lume::ui::PageCommand::DockLaunchpadSourceStartMenu&&
+          lume::ui::ParsePageCommand(L"v1|dock|launchpadSource|manual")==lume::ui::PageCommand::DockLaunchpadSourceManual&&
+          lume::ui::ParsePageCommand(L"v1|dock|launchpadSource|startmenu")==lume::ui::PageCommand::Invalid,"launchpad source commands parse exactly");
     for(const auto* invalid:{"\"launchpadScale\":59","\"launchpadScale\":141","\"launchpadIconScale\":49","\"launchpadIconScale\":121","\"launchpadScale\":4294967396"})
         Check(!Decode(std::string("{\"version\":1,\"enabled\":true,\"frosted\":false,\"pinned\":[],\"added\":[],")+invalid+"}",decoded,key),"launchpad scale rejects out of bounds and integer overflow");
     Check(Decode("{\"version\":1,\"enabled\":true,\"frosted\":false,\"pinned\":[],\"added\":[],\"iconScale\":140}",decoded,key)&&decoded.iconScale==120,"old Dock icon scale migrates without losing preferences");

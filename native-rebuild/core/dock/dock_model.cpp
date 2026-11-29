@@ -175,6 +175,7 @@ bool Valid(const Preferences& value, const TextKey& pathKey) {
            value.animationDuration>=50 && value.animationDuration<=2000 &&
            value.launchpadScale>=MinLaunchpadScale&&value.launchpadScale<=MaxLaunchpadScale&&
            value.launchpadIconScale>=MinLaunchpadIconScale&&value.launchpadIconScale<=MaxLaunchpadIconScale&&
+           ValidLaunchpadSource(value.launchpadSource)&&
            ValidSummonShortcut(value.summonShortcutCode)&&
            ValidEdge(value.edge) && ValidPosition(value.position) && ValidPositionMode(value.positionMode) && ValidPositionOffset(value.positionOffset) &&
            ValidBottomOffset(value.bottomOffset) && ValidIconSpacing(value.iconSpacing) &&
@@ -199,6 +200,7 @@ bool Encode(const Preferences& value, std::string& output) {
                          {"iconScale", value.iconScale},
                          {"launchpadScale",value.launchpadScale},{"launchpadIconScale",value.launchpadIconScale},
                          {"launchpadMaximized", value.launchpadMaximized}, {"removed", value.removed},
+                         {"launchpadSource", static_cast<int>(value.launchpadSource)},
                          {"position", value.position}, {"positionMode", value.positionMode}, {"positionOffset", value.positionOffset},
                          {"edge", static_cast<int>(value.edge)}, {"showStartMenu", value.showStartMenu}, {"launchpadEnabled", value.launchpadEnabled},
                          {"bottomOffset", value.bottomOffset}, {"iconSpacing", value.iconSpacing},
@@ -225,6 +227,7 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
         optional += json.contains("dockCollections") ? 1 : 0;
         optional += json.contains("removed") ? 1 : 0;
         optional += json.contains("launchpadMaximized") ? 1 : 0;
+        optional += json.contains("launchpadSource") ? 1 : 0;
         optional += json.contains("showStartMenu") ? 1 : 0;
         optional += json.contains("animationDuration") ? 1 : 0;
         optional += json.contains("edge") ? 1 : 0;
@@ -315,6 +318,11 @@ bool Decode(const std::string& input, Preferences& output, const TextKey& pathKe
             if (!json.at("launchpadMaximized").is_boolean()) return false;
             value.launchpadMaximized = json.at("launchpadMaximized").get<bool>();
         }
+        if (json.contains("launchpadSource")) {
+            const auto& source = json.at("launchpadSource");
+            if (!source.is_number_integer() || source < 0 || source > 2) return false;
+            value.launchpadSource = static_cast<LaunchpadSource>(source.get<int>());
+        }
         if (json.contains("removed") && !ReadPaths(json.at("removed"), value.removed)) return false;
         if (json.contains("lumeVisible")) {
             if (!json.at("lumeVisible").is_boolean()) return false;
@@ -368,7 +376,7 @@ std::vector<Entry> CollectionItems(const Collection& collection, const TextKey& 
 std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const std::vector<std::string>& added,
                                   const std::vector<std::string>& order, const TextKey& pathKey, const TextKey& searchKey,
                                   const std::vector<Collection>& collections,
-                                  const std::vector<std::string>& removed) {
+                                  const std::vector<std::string>& removed, bool sourceOrder) {
     std::vector<Entry> items;
     if (!pathKey) return items;
     std::map<std::string, std::size_t> seen;
@@ -387,6 +395,7 @@ std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const
     // Desktop entries first, so a shared path keeps the file's actual casing.
     for (const auto& path : desktop)
         if (!dismissed.count(pathKey(path))) append(path, false);
+    const std::size_t sourceCount = items.size();
     for (const auto& path : added) append(path, true);
     for (const auto& collection : collections) {
         Entry entry{CollectionKey(collection.id), collection.title, true, true, collection.id};
@@ -411,9 +420,11 @@ std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const
     }
     std::vector<std::size_t> indices(items.size());
     for (std::size_t i = 0; i < indices.size(); ++i) indices[i] = i;
-    // Arranged items keep their saved order; new ones follow by name.
+    // Arranged items keep their saved order; new ones follow by name, or with
+    // `sourceOrder` source items first in the source's own order.
     std::stable_sort(indices.begin(), indices.end(), [&](std::size_t a, std::size_t b) {
         if (keys[a].first != keys[b].first) return keys[a].first < keys[b].first;
+        if (sourceOrder && (a < sourceCount || b < sourceCount)) return a < sourceCount && (b >= sourceCount || a < b);
         return keys[a].second != keys[b].second ? keys[a].second < keys[b].second : items[a].name < items[b].name;
     });
     std::vector<Entry> sorted;

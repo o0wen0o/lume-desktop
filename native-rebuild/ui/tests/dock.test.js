@@ -75,7 +75,7 @@ test('dock state reducer tracks saving, results and errors',()=>{
   let state=reduce(initialState(),{type:'request',scope:'dock',key:'enabled',value:true});
   assert.equal(state.dockStatus,'saving');
   state=reduce(state,{type:'host',message:snapshot({enabled:true,running:true,pinned:2,result:'applied',saved:true,loadStatus:'loaded'})});
-  assert.equal(state.dockStatus,'saved');assert.deepEqual(state.dock,{screen:1,screenCount:1,enabled:true,running:true,material:'liquid-glass',reflection:false,reflectionRatio:50,reflectionTransparency:50,showRunning:true,runningPreview:false,animation:false,animateRestore:true,animateLaunch:true,animateClose:true,animationDuration:400,showStartMenu:true,launchpadEnabled:true,edge:'bottom',systemTray:false,alwaysOnTop:false,summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,position:50,positionMode:'center',positionOffset:0,bottomOffset:0,iconSpacing:10,launchpadScale:100,launchpadIconScale:100,pinned:2,added:0});
+  assert.equal(state.dockStatus,'saved');assert.deepEqual(state.dock,{screen:1,screenCount:1,enabled:true,running:true,material:'liquid-glass',reflection:false,reflectionRatio:50,reflectionTransparency:50,showRunning:true,runningPreview:false,animation:false,animateRestore:true,animateLaunch:true,animateClose:true,animationDuration:400,showStartMenu:true,launchpadEnabled:true,edge:'bottom',systemTray:false,alwaysOnTop:false,summonShortcutCode:0,summonHotkeyRegistered:false,iconScale:100,position:50,positionMode:'center',positionOffset:0,bottomOffset:0,iconSpacing:10,launchpadScale:100,launchpadIconScale:100,launchpadSource:'desktop',pinned:2,added:0});
   state=reduce(state,{type:'host',message:snapshot({error:'limit'})});
   assert.equal(state.dockStatus,'error');assert.match(dockStatus(state),/上限/);
   assert.equal(reduce(initialState(),{type:'unavailable',scope:'all'}).dockStatus,'unavailable');
@@ -176,7 +176,7 @@ test('Dock settings place control center after running apps and omit launchpad c
   const toggle=page=>page.match(/<[^>]*data-action="dock-system-tray"[^>]*>/)?.[0]||'';
   assert.ok(toggle(settings)&&!/aria-checked="true"/.test(toggle(settings)));
   assert.match(toggle(dockPage({...state,dock:{...state.dock,systemTray:true}},'settings')),/aria-checked="true"/);
-  assert.match(dockPage(state,'details'),/启动台显示桌面上的图标/);
+  assert.match(dockPage(state,'details'),/与开始菜单的“已固定”同步/);
 });
 
 test('Dock sidebar has distinct localized navigation and the generated icon family',()=>{
@@ -315,4 +315,22 @@ test('Dock layout settings send validated values and keep their state',()=>{
   assert.ok(page.indexOf('id="dock-position-offset"')<page.indexOf('id="dock-bottom-offset"'));
   assert.match(page,/data-dock-position-offset-row[^>]*>/);
   assert.match(page,/id="dock-bottom-offset"/);
+});
+
+test('Dock launchpad source is a validated dropdown that round-trips through the host state',()=>{
+  const sent=[];const bridge=createBridge({postMessage:value=>sent.push(value)});
+  for(const value of ['desktop','startMenu','manual'])assert.equal(bridge.send('dock','launchpadSource',value),true);
+  for(const value of ['startmenu','apps',1,true])assert.equal(bridge.send('dock','launchpadSource',value),false);
+  assert.deepEqual(sent,['v1|dock|launchpadSource|desktop','v1|dock|launchpadSource|startMenu','v1|dock|launchpadSource|manual']);
+  assert.equal(validDockState(snapshot({launchpadSource:'startMenu'})),true);
+  assert.equal(validDockState(snapshot({launchpadSource:'apps'})),false);
+  assert.equal(initialState().dock.launchpadSource,'desktop');
+  assert.equal(reduce(initialState(),{type:'host',message:snapshot()}).dock.launchpadSource,'desktop');
+  const state=reduce(initialState(),{type:'host',message:snapshot({launchpadSource:'startMenu'})});
+  assert.equal(state.dock.launchpadSource,'startMenu');
+  const page=dockPage({...state,dockStatus:'idle'},'settings');
+  assert.match(page,/<label>内容来源<\/label>/);
+  assert.match(page,/aria-selected="true" data-select-value="startMenu" data-select-owner="dock-launchpad-source"/);
+  for(const value of ['desktop','manual'])
+    assert.match(page,new RegExp(`aria-selected="false" data-select-value="${value}" data-select-owner="dock-launchpad-source"`));
 });
