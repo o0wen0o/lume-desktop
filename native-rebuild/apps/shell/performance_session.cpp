@@ -4,15 +4,31 @@
 #include "platform/windows/local_settings_file_store.h"
 #include "platform/windows/performance/performance_monitor.h"
 #include "platform/windows/performance/performance_view.h"
+#include "platform/windows/widget_ui/LumeWidgetMenu.h"
 #include "platform/windows/widget_ui/native_widget_window.h"
+#include <shellapi.h>
 #include <atomic>
+#include <string>
 #include <utility>
 namespace lume::shell {
 using namespace platform::windows;
-namespace {constexpr widget::Limits Limits{340,216,320,204,720,720};}
+namespace {
+constexpr widget::Limits Limits{340,216,320,204,720,720};
+// Task Manager asks for elevation in its manifest, which CreateProcess refuses.
+void OpenTaskManager(HWND owner){
+    wchar_t system[MAX_PATH]{};const auto length=GetSystemDirectoryW(system,MAX_PATH);
+    if(!length||length>=MAX_PATH){MessageBeep(MB_ICONERROR);return;}
+    const auto path=std::wstring(system,length)+L"\\Taskmgr.exe";
+    SHELLEXECUTEINFOW info{sizeof(info)};info.fMask=SEE_MASK_FLAG_NO_UI;info.hwnd=owner;
+    info.lpVerb=L"open";info.lpFile=path.c_str();info.nShow=SW_SHOWNORMAL;
+    // The user declining the elevation prompt is not a failure.
+    if(!ShellExecuteExW(&info)&&GetLastError()!=ERROR_CANCELLED)MessageBeep(MB_ICONERROR);
+}
+}
 struct PerformanceSession::Impl{
-    Impl(HINSTANCE instance,std::string path,Notify notify,std::function<void()> settings,settings::IFileStore* files):
+    Impl(HINSTANCE instance,std::string path,Notify notify,std::function<void()> settings,settings::IFileStore* files,std::function<void(HWND)> taskManager):
         path(std::move(path)),notify(std::move(notify)),openSettings(std::move(settings)),
+        openTaskManager(taskManager?std::move(taskManager):OpenTaskManager),
         store(files?*files:localFiles,Limits),loaded(store.Load(this->path)),prefs(loaded.value),
         window(instance,L"Lume 性能",Limits,Ports()),monitor([this]{
             const auto hwnd=target.load();
@@ -24,6 +40,12 @@ struct PerformanceSession::Impl{
             [this](WidgetAction a,const auto& bounds){Native(a,bounds);},
             [this]{Updated();},
             [this]{if(!stopped&&!applying&&this->notify)this->notify(State(),false);}
+        };
+        ports.menu=[](HWND owner,POINT point,const widget::Preferences& current){
+            return LumeWidgetMenu::ShowPerformance(owner,point,current.frosted,current.locked);
+        };
+        ports.command=[this](UINT command,const widget::Preferences&){
+            if(!stopped&&command==LumeWidgetMenu::PerformanceTaskManager)openTaskManager(window.Handle());
         };
         ports.contentVisibilityChanged=[this](bool visible){monitor.SetActive(visible);};
         return ports;
@@ -94,14 +116,14 @@ struct PerformanceSession::Impl{
         window.Paint();if(changed&&notify)notify(State(),false);
     }
     void Shutdown(){if(stopped)return;stopped=true;StopRuntime();}
-    std::string path;Notify notify;std::function<void()> openSettings;MaterialSelectionHandler materialSelection;
+    std::string path;Notify notify;std::function<void()> openSettings;std::function<void(HWND)> openTaskManager;MaterialSelectionHandler materialSelection;
     LocalSettingsFileStore localFiles;widget::PreferencesStore store;widget::LoadedPreferences loaded;widget::Preferences prefs;
     std::optional<performance::Snapshot> sample;bool sampleFailed=false,stopped=false,applying=false;std::wstring error;
     std::atomic<HWND> target{nullptr};std::atomic<bool> pending{false};
     NativeWidgetWindow window;PerformanceMonitor monitor;
 };
-PerformanceSession::PerformanceSession(HINSTANCE instance,std::string path,Notify notify,std::function<void()> settings,settings::IFileStore* files):
-    impl_(std::make_unique<Impl>(instance,std::move(path),std::move(notify),std::move(settings),files)){}
+PerformanceSession::PerformanceSession(HINSTANCE instance,std::string path,Notify notify,std::function<void()> settings,settings::IFileStore* files,std::function<void(HWND)> taskManager):
+    impl_(std::make_unique<Impl>(instance,std::move(path),std::move(notify),std::move(settings),files,std::move(taskManager))){}
 PerformanceSession::~PerformanceSession()=default;
 bool PerformanceSession::Restore(){return impl_->Restore();}
 void PerformanceSession::SetMaterialSelectionHandler(MaterialSelectionHandler handler){impl_->materialSelection=std::move(handler);}

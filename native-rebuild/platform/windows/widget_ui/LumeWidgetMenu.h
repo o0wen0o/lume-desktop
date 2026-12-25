@@ -18,6 +18,10 @@ public:
                               bool item = false, bool canDelete = false);
     // 50 edit, 51 delete, 52 new task, 53 new checklist; other widget commands unchanged.
     static UINT ShowTodayTodo(HWND, POINT, bool item, bool writable, bool canCreate, bool frosted, bool locked, bool solid = false);
+    // Performance widget: 80 opens Task Manager, 8/9 material, then the shared
+    // 11 settings, 12 lock, 10 reset, 1 close.
+    static constexpr UINT PerformanceTaskManager=80;
+    static UINT ShowPerformance(HWND owner, POINT position, bool frosted, bool locked);
     static UINT ShowNotes(HWND owner, POINT position, bool frosted, bool locked);
     enum DockSystemCommand : UINT { AddStartMenu = 60, AddThisPC, AddRecycleBin, AddControlPanel, AddNetwork, AddUserFolder };
     // Dock background: Dock-wide actions only. 40 new collection, material

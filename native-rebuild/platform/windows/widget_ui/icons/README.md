@@ -6,8 +6,8 @@ accepted version has thin black strokes. The later hand-traced SVG and boldened
 PNG variants were rejected and are not product assets. The concept images were
 generated through the user-selected image service; no credential is stored here.
 
-`sleep.png` and `power.png` were added later for the launchpad power menu. They
-are plain geometric shapes drawn in the same 96px size and stroke weight, not
+`sleep.png` and `power.png` were added later for the launchpad power menu, and
+`activity.png` for the performance widget's Task Manager row. They are plain geometric shapes drawn in the same 96px size and stroke weight, not
 crops of the concept sheets.
 
 The PNG files are the editable source assets. `generate_png_masks.py` reads

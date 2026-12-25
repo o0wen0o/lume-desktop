@@ -55,7 +55,8 @@ enum class MenuIcon
 	Reset,
 	Pin,
 	Sleep,
-	Power
+	Power,
+	Activity
 };
 
 struct MenuItem
@@ -334,6 +335,7 @@ void DrawIcon(Gdiplus::Graphics& graphics, MenuIcon icon, float x, float y, bool
     case MenuIcon::Pin: art = Icon::Pin; break;
     case MenuIcon::Sleep: art = Icon::Sleep; break;
     case MenuIcon::Power: art = Icon::Power; break;
+    case MenuIcon::Activity: art = Icon::Activity; break;
     default: return;
     }
     lume::platform::windows::icon_art::Draw(graphics, art, x, y, 18.0f,
@@ -947,6 +949,20 @@ UINT LumeWidgetMenu::ShowItems(HWND owner, POINT position, const std::vector<Act
         items.push_back({action.label, action.command, MenuKind::Root, MenuIcon::None,
             action.label.empty() && !action.command, false, action.enabled});
     return ShowPopup(owner, position, MenuKind::Root, 0, 0, 100, false, &items, false, false, 0, compact, scope);
+}
+
+UINT LumeWidgetMenu::ShowPerformance(HWND owner, POINT position, bool frosted, bool locked)
+{
+    std::vector<MenuItem> items {
+        { L"打开任务管理器", PerformanceTaskManager, MenuKind::Root, MenuIcon::Activity },
+        { L"材质设置", 0, MenuKind::Material, MenuIcon::Material },
+        { L"", 0, MenuKind::Root, MenuIcon::None, true },
+        { L"打开设置", 11, MenuKind::Root, MenuIcon::Settings },
+        { L"锁定位置", 12, MenuKind::Root, MenuIcon::Lock, false, locked },
+        { L"恢复默认", 10, MenuKind::Root, MenuIcon::Reset },
+        { L"关闭组件", 1, MenuKind::Root, MenuIcon::Close }
+    };
+    return ShowPopup(owner, position, MenuKind::Root, 0, 0, 100, false, &items, frosted, false);
 }
 
 UINT LumeWidgetMenu::ShowNotes(HWND owner, POINT position, bool frosted, bool locked)

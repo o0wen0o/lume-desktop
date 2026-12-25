@@ -13,7 +13,7 @@ class PerformanceSession final {
 public:
     using Notify=std::function<void(const std::wstring&,bool)>;
     PerformanceSession(HINSTANCE,std::string path,Notify,std::function<void()> settings,
-                       settings::IFileStore* files=nullptr);
+                       settings::IFileStore* files=nullptr,std::function<void(HWND)> taskManager={});
     ~PerformanceSession();
     bool Restore();
     void SetMaterialSelectionHandler(MaterialSelectionHandler);

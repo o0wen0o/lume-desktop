@@ -20,6 +20,13 @@ void Pump(unsigned ms){
         MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);}
 }
 }
+// Chooses the first menu row; posted keys reach the menu's own message loop.
+void CALLBACK ChooseFirst(HWND,UINT,UINT_PTR id,DWORD){
+    const auto menu=FindWindowW(L"LumeWidgetMenuWindow",nullptr);
+    if(!menu)return;
+    KillTimer(nullptr,id);
+    PostMessageW(menu,WM_KEYDOWN,VK_HOME,1);PostMessageW(menu,WM_KEYDOWN,VK_RETURN,1);
+}
 int main(){
     using lume::ui::PageCommand;
     Expect(lume::ui::ParsePageCommand(L"v1|performance|material|frosted-glass")==PageCommand::PerformanceFrostedGlass,"bridge accepts exact new material command");
@@ -58,6 +65,20 @@ int main(){
         lume::shell::PerformanceSession restored(instance,"performance.json",{},[]{},&files);
         Expect(restored.Restore()&&restored.Running(),"saved enabled restores");
         restored.Shutdown();
+    }
+    {
+        // Opening the real Task Manager would leave a window on the desktop.
+        HWND opened=nullptr;int opens=0;
+        lume::shell::PerformanceSession session(instance,"performance.json",{},[]{},&files,[&](HWND owner){opened=owner;++opens;});
+        Expect(session.Restore()&&session.Running(),"widget runs for its menu");
+        const auto before=files.values["performance.json"];
+        RECT bounds{};GetWindowRect(session.Handle(),&bounds);
+        SetTimer(nullptr,0,30,ChooseFirst);
+        SendMessageW(session.Handle(),WM_CONTEXTMENU,reinterpret_cast<WPARAM>(session.Handle()),
+            MAKELPARAM((bounds.left+bounds.right)/2,(bounds.top+bounds.bottom)/2));
+        Expect(opens==1&&opened==session.Handle(),"the first right-click row opens Task Manager");
+        Expect(session.Running()&&files.values["performance.json"]==before,"opening Task Manager changes no widget settings");
+        session.Shutdown();
     }
     const auto valid=files.values["performance.json"];
     files.values["performance.json.bak"]=valid;files.values["performance.json"]="{broken";

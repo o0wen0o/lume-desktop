@@ -12,7 +12,7 @@ NAMES = (
     "shape", "arrow", "pen", "marker", "mosaic", "text", "eraser",
     "undo", "redo", "close", "pin", "save", "copy", "size", "position",
     "color", "lock", "center", "refresh", "create", "material",
-    "settings", "reset", "sleep", "power",
+    "settings", "reset", "sleep", "power", "activity",
 )
 SIDE = 96
 ROOT = Path(__file__).resolve().parent

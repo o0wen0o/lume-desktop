@@ -43,7 +43,7 @@ target_link_libraries(lume-almanac-session PUBLIC lume-almanac-view lume-platfor
 lume_enable_native_warnings(lume-almanac-session)
 target_include_directories(lume-performance-session PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(lume-performance-session PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
-target_link_libraries(lume-performance-session PUBLIC lume-performance-view lume-platform-windows)
+target_link_libraries(lume-performance-session PUBLIC lume-performance-view lume-platform-windows PRIVATE lume-widget-ui shell32)
 lume_enable_native_warnings(lume-performance-session)
 
 add_library(lume-calendar-session STATIC apps/shell/calendar_session.cpp apps/shell/todo_session.cpp apps/shell/todo_board.cpp)
