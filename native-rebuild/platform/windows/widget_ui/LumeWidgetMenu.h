@@ -40,6 +40,10 @@ public:
     // followed by a small file/folder choice for the add entry.
     static UINT ShowLaunchpadAdd(HWND owner, POINT position);
     static UINT ShowLaunchpadAddKind(HWND owner, POINT position);
+    enum PowerCommand : UINT { PowerLock = 70, PowerSleep, PowerShutDown, PowerRestart };
+    // Launchpad power button. `corner` is the menu's bottom right corner, so it
+    // opens above the button. Sleep is left out on a PC that cannot sleep.
+    static UINT ShowPower(HWND owner, POINT corner, bool canSleep);
     // Launchpad collection tile: 40 rename, 41 delete (contents return to the grid).
     static UINT ShowLaunchpadCollection(HWND owner, POINT position, bool dockActions = false, bool pinned = false);
 	struct Action { std::wstring label; UINT command=0; bool enabled=true; };

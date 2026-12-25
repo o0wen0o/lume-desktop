@@ -8,7 +8,7 @@ namespace lume::platform::windows::icon_art {
 enum class Icon {
     Shape, Arrow, Pen, Marker, Mosaic, Text, Eraser, Undo, Redo,
     Close, Pin, Save, Copy, Size, Position, Color, Lock, Center,
-    Refresh, Create, Material, Settings, Reset, Count
+    Refresh, Create, Material, Settings, Reset, Sleep, Power, Count
 };
 inline constexpr int IconCount = static_cast<int>(Icon::Count);
 

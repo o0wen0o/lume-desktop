@@ -37,6 +37,8 @@ struct LaunchpadPorts {
     std::function<void(POINT screen)> backgroundContext;
     // The maximize button toggled the full work-area launchpad (persist it).
     std::function<void(bool maximized)> maximized;
+    // The power button; the point is the bottom right corner for its menu.
+    std::function<void(POINT screen)> power;
 };
 // A paged glass grid above the Dock with a native search box. It springs open
 // from the Dock and fades out on close. Items can be dragged to rearrange,
@@ -48,9 +50,9 @@ public:
     struct Layout {
         float width = 0, height = 0;
         int columns = 7, rows = 3;
-        WidgetRect panel, search, add, grid, previous, next, page, back, maximize;
+        WidgetRect panel, search, add, grid, previous, next, page, back, maximize, power;
     };
-    enum class HitKind { None, Item, Add, Previous, Next, Back, Maximize };
+    enum class HitKind { None, Item, Add, Previous, Next, Back, Maximize, Power };
     struct HitResult {
         HitKind kind = HitKind::None;
         int index = -1;

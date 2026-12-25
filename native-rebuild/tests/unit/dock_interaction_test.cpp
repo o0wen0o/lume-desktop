@@ -85,6 +85,14 @@ void CALLBACK ChooseFirst(HWND, UINT, UINT_PTR timer, DWORD) {
     PostMessageW(menu, WM_KEYDOWN, VK_HOME, 0);
     PostMessageW(menu, WM_KEYDOWN, VK_RETURN, 0);
 }
+RECT powerMenu{};
+void CALLBACK MeasureMenu(HWND, UINT, UINT_PTR timer, DWORD) {
+    const auto menu = Find(L"LumeWidgetMenuWindow");
+    if (!menu) return;
+    KillTimer(nullptr, timer);
+    GetWindowRect(menu, &powerMenu);
+    PostMessageW(menu, WM_KEYDOWN, VK_ESCAPE, 0);
+}
 LRESULT CALLBACK FixtureProcedure(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{}; const auto dc = BeginPaint(hwnd, &paint);
@@ -268,6 +276,21 @@ void Scenario(bool visual) {
         "a fixed system icon offers only removal");
     Check(LumeWidgetMenu::ShowDockIcon(dock.Handle(), {300, 300}, false, false, false, 0) == 0,
         "an icon with no actions shows no menu");
+    // These only return the chosen command; the session runs it.
+    SetTimer(nullptr, 0, visual ? 12000 : 30, ChooseFirst);
+    Check(LumeWidgetMenu::ShowPower(dock.Handle(), {600, 600}, true) == LumeWidgetMenu::PowerLock,
+        "the power menu starts with lock");
+    SetTimer(nullptr, 0, 30, ChooseLast);
+    Check(LumeWidgetMenu::ShowPower(dock.Handle(), {600, 600}, true) == LumeWidgetMenu::PowerRestart,
+        "the power menu ends with restart");
+    powerMenu = {};
+    SetTimer(nullptr, 0, 30, MeasureMenu);
+    Check(LumeWidgetMenu::ShowPower(dock.Handle(), {600, 600}, true) == 0 && powerMenu.right == 600 && powerMenu.bottom == 600,
+        "the power menu opens up and left from its corner");
+    const auto withSleep = powerMenu.bottom - powerMenu.top;
+    SetTimer(nullptr, 0, 30, MeasureMenu);
+    Check(LumeWidgetMenu::ShowPower(dock.Handle(), {600, 600}, false) == 0 && powerMenu.bottom - powerMenu.top < withSleep,
+        "a PC that cannot sleep has no sleep row");
     SetTimer(nullptr, 0, 30, ChooseFirst);
     Check(LumeWidgetMenu::ShowDock(dock.Handle(), {300, 300}, false) == 40,
         "the Dock background menu starts with new collection");

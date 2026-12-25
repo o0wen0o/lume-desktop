@@ -53,7 +53,9 @@ enum class MenuIcon
 	Material,
 	Settings,
 	Reset,
-	Pin
+	Pin,
+	Sleep,
+	Power
 };
 
 struct MenuItem
@@ -330,6 +332,8 @@ void DrawIcon(Gdiplus::Graphics& graphics, MenuIcon icon, float x, float y, bool
     case MenuIcon::Settings: art = Icon::Settings; break;
     case MenuIcon::Reset: art = Icon::Reset; break;
     case MenuIcon::Pin: art = Icon::Pin; break;
+    case MenuIcon::Sleep: art = Icon::Sleep; break;
+    case MenuIcon::Power: art = Icon::Power; break;
     default: return;
     }
     lume::platform::windows::icon_art::Draw(graphics, art, x, y, 18.0f,
@@ -429,7 +433,8 @@ UINT ShowPopup(HWND owner, POINT position, MenuKind kind,
 	int x, int y, int scalePercent, bool locked,
 	const std::vector<MenuItem>* rootItems = nullptr, bool frosted = false,
 	int calendarTheme = 0, int timeStyle = 0, bool compact = false,
-	LumeWidgetMenu::Scope scope = LumeWidgetMenu::Scope::Desktop, OrganizerMenuOptions organizer = {});
+	LumeWidgetMenu::Scope scope = LumeWidgetMenu::Scope::Desktop, OrganizerMenuOptions organizer = {},
+	bool bottomRight = false);
 
 void OpenSubmenu(MenuState* state, int index)
 {
@@ -695,7 +700,7 @@ bool RegisterWindowClass()
 UINT ShowPopup(HWND owner, POINT position, MenuKind kind,
 	int x, int y, int scalePercent, bool locked,
 	const std::vector<MenuItem>* rootItems, bool frosted, int calendarTheme, int timeStyle, bool compact,
-	LumeWidgetMenu::Scope scope, OrganizerMenuOptions organizer)
+	LumeWidgetMenu::Scope scope, OrganizerMenuOptions organizer, bool bottomRight)
 {
 	if (!RegisterWindowClass()) return 0;
 	// Own the graphics lifetime as well as the modal window. Some callers
@@ -776,6 +781,11 @@ UINT ShowPopup(HWND owner, POINT position, MenuKind kind,
 	}
 	state.width = Scale(&state, state.width);
 	state.height = ContentHeight(&state);
+	if (bottomRight)
+	{
+		position.x -= state.width;
+		position.y -= state.height;
+	}
 
 	if (IsActionSubmenu(kind) && position.x + state.width > monitorInfo.rcWork.right)
 	{
@@ -1050,6 +1060,15 @@ UINT LumeWidgetMenu::ShowLaunchpadAddKind(HWND owner, POINT position)
         { L"文件夹…", 31, MenuKind::Root, MenuIcon::Create }
     };
     return ShowPopup(owner, position, MenuKind::Root, 0, 0, 100, false, &items, false, false);
+}
+
+UINT LumeWidgetMenu::ShowPower(HWND owner, POINT corner, bool canSleep)
+{
+    std::vector<MenuItem> items { { L"锁定", PowerLock, MenuKind::Root, MenuIcon::Lock } };
+    if (canSleep) items.push_back({ L"睡眠", PowerSleep, MenuKind::Root, MenuIcon::Sleep });
+    items.push_back({ L"关机", PowerShutDown, MenuKind::Root, MenuIcon::Power });
+    items.push_back({ L"重启", PowerRestart, MenuKind::Root, MenuIcon::Reset });
+    return ShowPopup(owner, corner, MenuKind::Root, 0, 0, 100, false, &items, false, 0, 0, false, Scope::Desktop, {}, true);
 }
 
 UINT LumeWidgetMenu::ShowTodayTodo(HWND owner,POINT position,bool item,bool writable,bool,bool frosted,bool locked,bool solid){

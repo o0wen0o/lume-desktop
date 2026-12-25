@@ -180,6 +180,7 @@ LaunchpadWindow::Layout LaunchpadWindow::LayoutFor(float width, float height, bo
         layout.search.width = std::min(layout.search.width, width - layout.search.x - 36);
         layout.add = {-1000, -1000, 0, 0};
         layout.maximize = {-1000, -1000, 0, 0};
+        layout.power = {-1000, -1000, 0, 0};
         layout.grid = {width * .12f, 74, width * .76f, std::max(120.f, height - 174)};
         layout.page = {width / 2 - 50, height - 82, 100, 28};
         layout.previous = {layout.page.x - 46, layout.page.y - 1, 30, 30};
@@ -203,6 +204,8 @@ LaunchpadWindow::Layout LaunchpadWindow::LayoutFor(float width, float height, bo
     layout.search = {left, 24 + top, searchWidth, 36};
     layout.add = {left + searchWidth + 12, 23 + top, addSize, addSize};
     layout.maximize = MaximizeAvailable ? WidgetRect{width - maxSize - 22, 25 + top, maxSize, maxSize} : WidgetRect{-1000, -1000, 0, 0};
+    // Bottom right, centred on the pager row.
+    layout.power = {width - 34 - 22, height - (maximized ? 58.f : 48.f), 34, 34};
     if (maximized) {
         const float side = std::max(36.f, width * .07f);
         layout.grid = {side, 80 + top + 24, width - 2 * side, std::max(60.f, height - 80 - top - 24 - 72)};
@@ -247,6 +250,7 @@ LaunchpadWindow::HitResult LaunchpadWindow::Hit(const Layout& layout, std::size_
         if (Inside(layout.back, x, y)) return {HitKind::Back, -1};
     } else if (Inside(layout.add, x, y)) return {HitKind::Add, -1};
     else if (Inside(layout.maximize, x, y)) return {HitKind::Maximize, -1};
+    else if (Inside(layout.power, x, y)) return {HitKind::Power, -1};
     if (pages > 1 && page > 0 && Inside(layout.previous, x, y)) return {HitKind::Previous, -1};
     if (pages > 1 && page + 1 < pages && Inside(layout.next, x, y)) return {HitKind::Next, -1};
     for (std::size_t i = 0; i < itemsOnPage; ++i) {
@@ -1447,6 +1451,15 @@ struct LaunchpadWindow::Impl {
                 else canvas->Text(collectionView ? L"搜索当前收纳" : L"搜索桌面项目", text, 14 * s, 0xffffff, .55f * alpha);
             }
         }
+        if (!collectionView) {
+            // Power: an open ring with a bar through its gap, plain like the pager's chevrons.
+            const auto power = R(layout.power);
+            const float cx = power.x + power.width / 2, cy = power.y + power.height / 2;
+            const bool hovered = hoverKind == HitKind::Power;
+            if (hovered) canvas->Rounded(power, power.width / 2, 0xffffff, .10f);
+            canvas->AnnularSector(cx, cy + .6f * s, 6.2f * s, 7.8f * s, 35, 290, 0xffffff, hovered ? 1.f : .8f);
+            canvas->Line(cx, cy - 8 * s, cx, cy - .5f * s, 0xffffff, hovered ? 1.f : .8f, 1.6f * s);
+        }
         // Items; the dragged one floats above the rest.
         const auto items = PageEntries();
         if (items.empty())
@@ -2460,6 +2473,12 @@ struct LaunchpadWindow::Impl {
                 POINT point{static_cast<LONG>(layout.add.x * scale), static_cast<LONG>((layout.add.y + layout.add.height + 4) * scale)};
                 ClientToScreen(hwnd, &point);
                 self->Modal([&] { self->ports.add(point); });
+            } else if (hit.kind == HitKind::Power && self->ports.power) {
+                const auto power = self->CurrentLayout().power;
+                const float scale = static_cast<float>(self->dpi) / 96;
+                POINT point{static_cast<LONG>((power.x + power.width) * scale), static_cast<LONG>((power.y - 4) * scale)};
+                ClientToScreen(hwnd, &point);
+                self->Modal([&] { self->ports.power(point); });
             } else if (self->search) SetFocus(self->search);
             return 0;
         }

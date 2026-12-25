@@ -597,6 +597,16 @@ int main() {
     Check(LaunchpadWindow::Hit(layout, 21, 0, 2, layout.previous.x + 4, layout.previous.y + 4).kind == LaunchpadWindow::HitKind::None,
           "previous disabled on the first page");
     Check(LaunchpadWindow::Hit(layout, 21, 0, 2, layout.next.x + 4, layout.next.y + 4).kind == LaunchpadWindow::HitKind::Next, "next hit");
+    Check(LaunchpadWindow::Hit(layout, 21, 0, 2, layout.power.x + 17, layout.power.y + 17).kind == LaunchpadWindow::HitKind::Power,
+          "power hit");
+    for (const auto& panel : {LaunchpadWindow::LayoutFor(900, 540), LaunchpadWindow::LayoutFor(540, 324),
+                              LaunchpadWindow::LayoutFor(1920, 1000, false, 100, true)})
+        Check(panel.power.x > panel.next.x + panel.next.width && panel.power.x + panel.power.width < panel.width &&
+              panel.power.y >= panel.grid.y + panel.grid.height && panel.power.y + panel.power.height < panel.height,
+              "the power button sits below the grid, right of the pager, at every panel size");
+    const auto folder = LaunchpadWindow::LayoutFor(900, 540, true);
+    Check(LaunchpadWindow::Hit(folder, 0, 0, 1, layout.power.x + 17, layout.power.y + 17, true).kind != LaunchpadWindow::HitKind::Power,
+          "a collection has no power button");
     const auto cellHit = LaunchpadWindow::Hit(layout, 21, 0, 2, last.x + last.width / 2, last.y + last.height / 2);
     Check(cellHit.kind == LaunchpadWindow::HitKind::Item && cellHit.index == 20, "cell hit");
     Check(LaunchpadWindow::Hit(layout, 3, 0, 1, last.x + last.width / 2, last.y + last.height / 2).kind == LaunchpadWindow::HitKind::None,
@@ -608,7 +618,8 @@ int main() {
     entries.push_back({"collection:c1", "项目", true, true, "c1"});
     std::string opened, renamed;
     std::vector<std::string> arranged;
-    int visibility = 0, backs = 0;
+    int visibility = 0, backs = 0, powers = 0;
+    POINT powerCorner{};
     LaunchpadWindow launchpad(GetModuleHandleW(nullptr), {
         [&] { return entries; },
         [](const std::vector<lume::dock::Entry>& all, const std::string& query) {
@@ -618,7 +629,8 @@ int main() {
         },
         {}, [&](const lume::dock::Entry& e) { opened = e.path; }, {}, {}, [&] { ++visibility; },
         [&] { ++backs; }, [&](const std::string& id, const std::string& title) { renamed = id + "|" + title; }, {}, {}, {}, {},
-        [&](std::vector<std::string> order) { arranged = std::move(order); }});
+        [&](std::vector<std::string> order) { arranged = std::move(order); }, {}, {}, {}, {}, {},
+        [&](POINT corner) { ++powers; powerCorner = corner; }});
     Check(launchpad.Show(RECT{}, true), "launchpad shows");
     BOOL animate = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0);
@@ -704,6 +716,14 @@ int main() {
     const float width = static_cast<float>(client.right) / Scale(launchpad.Handle());
     const float height = static_cast<float>(client.bottom) / Scale(launchpad.Handle());
     const auto live = LaunchpadWindow::LayoutFor(width, height);
+    const auto power = At(launchpad.Handle(), live.power.x + live.power.width / 2, live.power.y + live.power.height / 2);
+    SendMessageW(launchpad.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, power);
+    SendMessageW(launchpad.Handle(), WM_LBUTTONUP, 0, power);
+    RECT panel{};
+    GetWindowRect(launchpad.Handle(), &panel);
+    Check(powers == 1 && launchpad.Visible() && powerCorner.x > panel.left && powerCorner.x < panel.right &&
+          powerCorner.y > panel.top && powerCorner.y < panel.top + GET_Y_LPARAM(power),
+          "the power button asks for its menu above itself");
     const auto from = LaunchpadWindow::Cell(live, 0), to = LaunchpadWindow::Cell(live, 2);
     const auto start = At(launchpad.Handle(), from.x + from.width / 2, from.y + from.height / 2);
     SendMessageW(launchpad.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, start);

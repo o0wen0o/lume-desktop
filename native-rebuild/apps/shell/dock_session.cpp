@@ -12,6 +12,7 @@
 #include "platform/windows/organizer/organizer_icons.h"
 #include "platform/windows/organizer/organizer_drop_target.h"
 #include "platform/windows/organizer/organizer_text.h"
+#include "platform/windows/power_actions.h"
 #include "platform/windows/widget_ui/LumeWidgetMenu.h"
 #include "vendor/nlohmann/json.hpp"
 #include <shlobj.h>
@@ -277,7 +278,8 @@ struct DockSession::Impl {
                   auto next = prefs;
                   next.launchpadMaximized = maximized;
                   Update(next);
-              }}),
+              },
+              [this](POINT corner) { PowerMenu(corner); }}),
           collectionPopup(i, PopupPorts(), LaunchpadWindow::Presentation::CollectionPopup) {
         std::wstring module(32768, L'\0');
         module.resize(GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size())));
@@ -1372,6 +1374,17 @@ struct DockSession::Impl {
         Update(next);
         launchpad.Refresh();
         UpdateIcons();
+    }
+    void PowerMenu(POINT corner) {
+        const UINT command = Menu([&] { return LumeWidgetMenu::ShowPower(launchpad.Handle(), corner, CanSleep()); });
+        if (stopped || !command) return;
+        launchpad.Hide();
+        switch (command) {
+        case LumeWidgetMenu::PowerLock: StartPowerAction(PowerAction::Lock); break;
+        case LumeWidgetMenu::PowerSleep: StartPowerAction(PowerAction::Sleep); break;
+        case LumeWidgetMenu::PowerShutDown: StartPowerAction(PowerAction::ShutDown); break;
+        case LumeWidgetMenu::PowerRestart: StartPowerAction(PowerAction::Restart); break;
+        }
     }
     std::optional<std::wstring> HandlePage(ui::PageCommand command) {
         if (stopped || applying) return {};
