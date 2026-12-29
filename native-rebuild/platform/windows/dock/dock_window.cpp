@@ -2,6 +2,7 @@
 #include "platform/windows/lume_window_ids.h"
 #include "platform/windows/dock/dock_spring.h"
 #include "platform/windows/dock/dock_reflection.h"
+#include "platform/windows/dock/dock_badge_view.h"
 #include "platform/windows/dock/dock_desktop_layer.h"
 #include "platform/windows/dock/frame_clock.h"
 #include "platform/windows/widget_ui/layered_surface.h"
@@ -650,6 +651,7 @@ struct DockWindow::Impl {
         for (const auto i : order) {
             if (i == dragged) continue;
             DrawItem(i);
+            DrawBadge(i);
             if (i == hover && dragged == None && gapSlot == None && items[i].kind != dock::Kind::Separator) labelled = i;
         }
         if (labelled != None && previewIndex == None) DrawLabel(labelled);
@@ -745,6 +747,11 @@ struct DockWindow::Impl {
         else iconCanvas->Rounded(r, size * .22f, 0xffffff, .14f);
         if (item.running && i != dragged)
             iconCanvas->Rounded(Physical({left + size / 2 - 2, bottom + 6, 4, 4}), 2, 0xffffff, .85f);
+    }
+    void DrawBadge(std::size_t i) {
+        const auto& item = items[i];
+        if (!ports.badge || (item.kind != dock::Kind::Pinned && item.kind != dock::Kind::Running)) return;
+        DrawDockBadge(*iconCanvas, IconRect(i), motion[Key(item)].scale.value, ports.badge(item));
     }
     std::shared_ptr<const WidgetBitmap> Icon(const dock::Item& item) {
         return ports.icon ? ports.icon(item) : nullptr;

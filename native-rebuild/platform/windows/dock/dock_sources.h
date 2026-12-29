@@ -35,6 +35,8 @@ bool CloseProgramWindow(std::uint64_t handle);
 struct ProgramWindowCount { std::size_t open = 0, closable = 0; };
 ProgramWindowCount ProgramWindowsOpen(const std::string& executable);
 bool CanCloseProgramWindow(std::uint64_t handle);
+// The program that owns a window, as a normalized path; empty when unknown.
+std::string WindowProgram(HWND window);
 // Taskbar-style windows in first-seen order, each marked minimized or not.
 std::vector<dock::ProgramWindow> ProgramWindows();
 std::vector<dock::ProgramWindow> ProgramWindowsFor(const std::string& executable);

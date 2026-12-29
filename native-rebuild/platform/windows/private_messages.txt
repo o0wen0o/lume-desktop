@@ -72,6 +72,8 @@
 0x7b1        local     apps/shell/dock_session.cpp
 0x7b5        local     apps/shell/dock_session.cpp
 0x7b6        local     apps/shell/dock_session.cpp
+0x7b7        local     apps/shell/dock_session.cpp
+0x7b8        local     platform/windows/dock/dock_badges.cpp
 0x7c1        local     platform/windows/dock/dock_window.cpp
 0x7c3        local     platform/windows/dock/dock_window.cpp
 0x7c2        local     platform/windows/dock/dock_desktop_layer.h

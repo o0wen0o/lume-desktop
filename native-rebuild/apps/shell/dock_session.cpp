@@ -2,6 +2,7 @@
 #include <iptypes.h>
 #include "apps/shell/dock_session.h"
 #include "platform/windows/control_center/control_center_window.h"
+#include "platform/windows/dock/dock_badges.h"
 #include "platform/windows/dock/dock_sources.h"
 #include "platform/windows/shell_location.h"
 #include "platform/windows/dock/dock_window.h"
@@ -157,6 +158,10 @@ struct DockSession::Impl {
     std::vector<DisplayMonitor> screens, projected;
     ULONGLONG checkedScreens = 0;
     std::size_t activeSlot = 0, summonedSlot = 0;
+    DockBadges badges{[this] { RepaintDocks(); }};
+    void RepaintDocks() {
+        for (std::size_t slot = 0; slot < projected.size(); ++slot) docks[slot]->RequestPaint();
+    }
     DockWindow& ActiveDock() const { return *docks[activeSlot]; }
     DockWindowPorts Ports(std::size_t slot) {
         return DockWindowPorts{[this](const dock::Item& item) { return Icon(item); },
@@ -198,7 +203,10 @@ struct DockSession::Impl {
                 EndSummon();
                 dock_sources::FocusWindow(handle);
             },
-            [this] { return trayStatus; }, slot == 0};
+            [this] { return trayStatus; }, slot == 0,
+            [this](const dock::Item& item) {
+                return badges.For(!item.runningProgram.empty() ? item.runningProgram : !item.target.empty() ? item.target : item.path);
+            }};
     }
     std::vector<DisplayMonitor> ReadScreens() const {
         return options.monitors ? options.monitors() : ConnectedDisplayMonitors();
@@ -737,6 +745,8 @@ struct DockSession::Impl {
         if (!helper) return false;
         catalogTarget = helper;
         current = this;
+        badges.SetPaused(gameIdle);
+        badges.Start(instance);
         hook = SetWinEventHook(EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, nullptr, WindowEvent, 0, 0,
                                WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
         // Minimized windows join and leave the Dock promptly.
@@ -754,6 +764,7 @@ struct DockSession::Impl {
         EndSummon();
         if (hook) { UnhookWinEvent(hook); hook = nullptr; }
         if (minimizeHook) { UnhookWinEvent(minimizeHook); minimizeHook = nullptr; }
+        badges.Stop();
         icons.Stop();
         iconNotificationPending=std::make_shared<std::atomic_bool>(false);
         catalogTarget = nullptr;
@@ -803,7 +814,7 @@ struct DockSession::Impl {
         if (self && message == CatalogChanged) { self->launchpad.Refresh(); self->UpdateIcons(); return 0; }
         if (self && message == IconsUpdated) {
             self->iconNotificationPending->store(false);
-            for (std::size_t slot = 0; slot < self->projected.size(); ++slot) self->docks[slot]->RequestPaint();
+            self->RepaintDocks();
             self->launchpad.Invalidate(); self->collectionPopup.Invalidate(); return 0;
         }
         if (self && message == WM_TIMER && w == PrepareTimer) {
@@ -859,6 +870,7 @@ struct DockSession::Impl {
         if (gameIdle==idle) return;
         gameIdle=idle;
         if (!helper || !ready || stopped) return;
+        badges.SetPaused(idle);
         for (std::size_t i=0;i<projected.size();++i) docks[i]->RefreshDesktopLayer();
         if (idle) {
             KillTimer(helper,PollTimer);

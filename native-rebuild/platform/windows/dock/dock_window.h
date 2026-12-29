@@ -69,6 +69,8 @@ struct DockWindowPorts {
     std::function<void(std::uint64_t handle)> focusWindow;
     std::function<DockSystemTrayStatus()> systemTray;
     bool publishSlots = true;
+    // Unread badge of a pinned or running program (dock_badge.h): nothing, a dot or a count.
+    std::function<int(const dock::Item&)> badge = {};
 };
 // The Dock: a glass bar at desktop level, positioned in the primary work
 // area (bottom-centre by default), with a transparent icon layer above it so icons can magnify past the

@@ -376,6 +376,11 @@ std::vector<dock::ProgramWindow> ProgramWindowsFor(const std::string& executable
     for (auto& entry : ordered) result.push_back(std::move(entry.second));
     return result;
 }
+std::string WindowProgram(HWND window) {
+    DWORD pid = 0;
+    if (!window || !GetWindowThreadProcessId(window, &pid) || !pid) return {};
+    return organizer::NormalizeLocalPath(OrganizerUtf8(ImagePath(pid))).value_or(std::string{});
+}
 std::vector<dock::ProgramWindow> ProgramWindows() { return ProgramWindowsFor({}); }
 
 namespace {
