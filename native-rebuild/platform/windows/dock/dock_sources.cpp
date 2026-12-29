@@ -382,6 +382,14 @@ std::string WindowProgram(HWND window) {
     return organizer::NormalizeLocalPath(OrganizerUtf8(ImagePath(pid))).value_or(std::string{});
 }
 std::vector<dock::ProgramWindow> ProgramWindows() { return ProgramWindowsFor({}); }
+std::uint64_t NextProgramWindow(const std::string& executable, std::uint64_t current) {
+    // Activating a window reorders the z-order, so following it would only
+    // alternate between the last two windows. The first-seen order stays fixed.
+    const auto windows = ProgramWindowsFor(executable);
+    const auto at = std::find_if(windows.begin(), windows.end(), [&](const auto& window) { return window.handle == current; });
+    if (at == windows.end()) return 0;
+    return (std::next(at) == windows.end() ? windows.front() : *std::next(at)).handle;
+}
 
 namespace {
 bool BringForward(HWND window, bool animateActivation = false);
@@ -452,8 +460,8 @@ bool ActivateProgram(const std::string& executable, bool animateActivation) {
     HWND target = mine.front();
     if (current != mine.end()) {
         if (mine.size() == 1) return MinimizeFromDock(foreground, animateActivation);
-        // EnumWindows is top-down: the next window is the one behind the current.
-        target = std::next(current) == mine.end() ? mine.front() : *std::next(current);
+        if (const auto next = NextProgramWindow(executable, reinterpret_cast<std::uint64_t>(foreground)))
+            target = reinterpret_cast<HWND>(next);
     }
     return BringForward(target, animateActivation);
 }

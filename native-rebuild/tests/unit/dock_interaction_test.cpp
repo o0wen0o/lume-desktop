@@ -1,12 +1,15 @@
 // Regress the user-visible running Dock path, on a private desktop by default.
 #include "platform/windows/dock/dock_sources.h"
 #include "platform/windows/dock/dock_window.h"
+#include "platform/windows/organizer/organizer_text.h"
 #include "platform/windows/widget_ui/LumeWidgetMenu.h"
 #include <windowsx.h>
 #include <objbase.h>
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 using namespace lume::platform::windows;
 using lume::dock::Item;
@@ -301,10 +304,55 @@ void Scenario(bool visual) {
     std::puts("PASS single/multiple previews, preview selection, gap transition, running reorder/refresh/cancel/identity, drag-out/back, section isolation, bottom menu actions");
 }
 }
+// Three ordinary windows of another program, for the clicks below.
+int WindowsFixture() {
+    for (int i = 0; i < 3; ++i)
+        Check(CreateWindowExW(0, L"STATIC", (L"Cycle " + std::to_wstring(i)).c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            40 + i * 60, 40 + i * 60, 300, 200, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr) != nullptr, "cycle window");
+    MSG msg{};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+    return 0;
+}
+void CycleWindows() {
+    namespace sources = lume::platform::windows::dock_sources;
+    wchar_t executable[32768]{}; GetModuleFileNameW(nullptr, executable, 32768);
+    auto command = std::wstring(L"\"") + executable + L"\" --windows";
+    STARTUPINFOW startup{}; startup.cb = sizeof(startup);
+    PROCESS_INFORMATION child{};
+    Check(CreateProcessW(executable, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup, &child),
+        "start a program with three windows");
+    const auto path = OrganizerUtf8(executable);
+    const auto timeout = GetTickCount64() + 5000;
+    while (sources::ProgramWindowsFor(path).size() < 3 && GetTickCount64() < timeout) Pump(20);
+    const auto windows = sources::ProgramWindowsFor(path);
+    Check(windows.size() == 3, "three windows of one program are listed");
+    // A private desktop has no foreground window, so raise each window as its
+    // activation would: the changed z-order must not change what comes next.
+    std::vector<std::uint64_t> visited{windows[1].handle};
+    for (int i = 0; i < 6; ++i) {
+        visited.push_back(sources::NextProgramWindow(path, visited.back()));
+        const auto window = reinterpret_cast<HWND>(visited.back());
+        Check(IsWindow(window) && SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE), "raise the next window");
+        // A minimized window keeps its place in the cycle.
+        if (i == 2) ShowWindow(window, SW_SHOWMINNOACTIVE);
+        Pump(30);
+    }
+    for (const auto& window : windows)
+        Check(std::count(visited.begin(), visited.begin() + 3, window.handle) == 1, "three clicks reach each of the three windows once");
+    for (std::size_t i = 3; i < visited.size(); ++i) Check(visited[i] == visited[i - 3], "further clicks repeat the same order");
+    Check(sources::NextProgramWindow(path, 0) == 0, "no next window when another program is in front");
+    TerminateProcess(child.hProcess, 0); CloseHandle(child.hThread); CloseHandle(child.hProcess);
+}
 int wmain(int argc, wchar_t** argv) {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-    if (argc > 1) { Scenario(wcscmp(argv[1], L"--visual") == 0); return 0; }
+    if (argc > 1 && wcscmp(argv[1], L"--windows") == 0) return WindowsFixture();
+    if (argc > 1) {
+        const bool visual = wcscmp(argv[1], L"--visual") == 0;
+        if (!visual) CycleWindows();
+        Scenario(visual);
+        return 0;
+    }
     const auto name = L"LumeDockInteraction-" + std::to_wstring(GetCurrentProcessId());
     HDESK desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
     Check(desktop != nullptr, "create isolated desktop");

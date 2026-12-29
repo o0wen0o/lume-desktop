@@ -22,7 +22,8 @@ std::string ShortcutTarget(const std::string& path);
 // not cloaked), excluding this process and Explorer's shell windows.
 std::vector<dock::RunningApp> RunningApps();
 // Restores and focuses the program's windows; a program already in front is
-// minimized, and one with several windows cycles to the next. Returns false
+// minimized, and one with several windows cycles through all of them in the
+// order of ProgramWindowsFor. Returns false
 // when the program has no window (the caller starts it instead).
 bool ActivateProgram(const std::string& executable, bool animateActivation = false);
 // Asks every taskbar-style window of the program to close, as its title-bar
@@ -40,6 +41,9 @@ std::string WindowProgram(HWND window);
 // Taskbar-style windows in first-seen order, each marked minimized or not.
 std::vector<dock::ProgramWindow> ProgramWindows();
 std::vector<dock::ProgramWindow> ProgramWindowsFor(const std::string& executable);
+// The window after `current` in that order, wrapping around; 0 when `current`
+// is not one of the program's windows.
+std::uint64_t NextProgramWindow(const std::string& executable, std::uint64_t current);
 // Restores and focuses a window; a window already in front is minimized.
 bool ActivateWindow(std::uint64_t handle, bool animateActivation = false);
 // Selecting a preview always restores/focuses; it never toggles minimization.
